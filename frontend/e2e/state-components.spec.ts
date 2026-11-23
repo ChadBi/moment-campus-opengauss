@@ -237,3 +237,61 @@ test('详情评论错误态可独立重试并进入空态', async ({ page }) => 
   await expect(page.getByTestId('state-empty')).toContainText('还没有评论');
   expect(commentAttempts).toBe(3);
 });
+
+test('帖子详情主图在桌面和手机上完整显示横图和竖图', async ({ page }) => {
+  const title = '配图比例回归样例';
+  const images = [
+    { id: 1, image_url: '/uploads/test-landscape.svg', width: 1120, height: 700 },
+    { id: 2, image_url: '/uploads/test-portrait.svg', width: 600, height: 900 },
+  ];
+
+  await page.route('**/api/v1/schools/current/settings', (route) => route.fulfill({ json: {} }));
+
+  for (const { image_url, width, height } of images) {
+    await page.route(`**${image_url}`, (route) =>
+      route.fulfill({
+        contentType: 'image/svg+xml',
+        body: `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><rect width="100%" height="100%" fill="teal"/></svg>`,
+      })
+    );
+  }
+  await page.route('**/api/v1/posts/43', (route) =>
+    route.fulfill({
+      json: {
+        id: 43,
+        title,
+        content: '检查帖子详情的原图显示和轮播。',
+        status: 'published',
+        author: { id: 1, nickname: '测试作者' },
+        category: { id: 1, name: '校园互助' },
+        images,
+        view_count: 0,
+        like_count: 0,
+        comment_count: 0,
+        is_anonymous: false,
+        created_at: '2026-11-23T08:00:00Z',
+        updated_at: '2026-11-23T08:00:00Z',
+      },
+    })
+  );
+  await page.route('**/api/v1/posts/43/comments**', (route) =>
+    route.fulfill({ json: { items: [], total: 0, page: 1, page_size: 20 } })
+  );
+
+  for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
+    await page.setViewportSize(viewport);
+    await page.goto('/posts/43?school=jiangnan');
+
+    const landscape = page.getByRole('img', { name: `${title} 图片 1` });
+    await expect(landscape).toHaveJSProperty('naturalWidth', 1120);
+    await expect(landscape).toHaveCSS('object-fit', 'contain');
+
+    await page.getByRole('button', { name: '下一张' }).click();
+    const portrait = page.getByRole('img', { name: `${title} 图片 2` });
+    await expect(portrait).toHaveJSProperty('naturalWidth', 600);
+    await expect(portrait).toHaveCSS('object-fit', 'contain');
+
+    await page.getByRole('button', { name: '查看第 1 张图片' }).click();
+    await expect(landscape).toBeVisible();
+  }
+});

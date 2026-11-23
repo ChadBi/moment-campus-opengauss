@@ -512,7 +512,7 @@ const PostDetailPage: React.FC = () => {
                       alt={`${post.title} 图片 ${activeImageIndex + 1}`}
                       loading="lazy"
                       onError={() => handleImgError(activeImage.image_url)}
-                      className="w-full h-full object-cover"
+                      className="w-full h-full object-contain"
                     />
                   ) : (
                     <ImageIcon size={40} className="text-ink-muted" />
