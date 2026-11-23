@@ -1,6 +1,6 @@
 import { useEffect, useRef, useCallback } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useSearchParams } from 'react-router-dom';
+import { useLocation, useSearchParams } from 'react-router-dom';
 import { schoolsApi } from '../services/schools';
 import { useCampusStore } from '../store/useCampusStore';
 import { useAuthStore } from '../store/useAuthStore';
@@ -27,6 +27,7 @@ import { useUIStore } from '../store/useUIStore';
  */
 export function useSchoolSync(): void {
   const queryClient = useQueryClient();
+  const { pathname } = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
   const {
     schools,
@@ -93,6 +94,8 @@ export function useSchoolSync(): void {
   // 3. 启动 bootstrap：根据 URL ?school / 持久化 / 默认学校确定当前学校
   // ----------------------------------------------------------
   useEffect(() => {
+    // 首页先由路由决定目标校区，再根据重定向后的 URL 初始化。
+    if (pathname === '/') return;
     if (hasBootstrappedRef.current) return;
     if (schoolsQuery.isLoading || schools.length === 0) return;
     // 认证用户需等待 memberships 加载完成，避免选到无权限的学校
@@ -144,8 +147,8 @@ export function useSchoolSync(): void {
         candidates.push({ code: userSchool.code, source: 'user.school_id' });
       }
     }
-    // 没有任何候选时回退到第一所学校
-    if (candidates.length === 0 && schools.length > 0) {
+    // 游客的指定学校不可用时也允许回退到公开目录的第一所学校。
+    if (candidates.length === 0 || !isAuthenticated) {
       candidates.push({ code: schools[0].code, source: 'fallback' });
     }
 
@@ -163,6 +166,7 @@ export function useSchoolSync(): void {
       }
     }
   }, [
+    pathname,
     schools,
     schoolsQuery.isLoading,
     isAuthenticated,
@@ -179,6 +183,7 @@ export function useSchoolSync(): void {
   // 4. 监听 URL ?school= 变化，触发学校切换
   // ----------------------------------------------------------
   useEffect(() => {
+    if (pathname === '/') return;
     const urlCode = searchParams.get('school');
     if (!urlCode) return;
     if (urlCode === currentSchoolCode) return;
@@ -189,7 +194,7 @@ export function useSchoolSync(): void {
       return;
     }
     setCurrentSchool(target);
-  }, [searchParams, currentSchoolCode, schools, setCurrentSchool]);
+  }, [pathname, searchParams, currentSchoolCode, schools, setCurrentSchool]);
 
   // ----------------------------------------------------------
   // 5. 切换学校时取消进行中请求 + 清除旧缓存

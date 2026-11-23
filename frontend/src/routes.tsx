@@ -206,6 +206,18 @@ const RouteChunkPrefetcher: React.FC = () => {
   return null;
 };
 
+function HomeMapRedirect() {
+  const { search, hash } = useLocation();
+  const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
+  const params = new URLSearchParams(search);
+
+  if (!isAuthenticated && !params.get('school')) {
+    params.set('school', 'pku');
+  }
+
+  return <Navigate to={{ pathname: '/map', search: params.toString(), hash }} replace />;
+}
+
 const AnimatedRoutes: React.FC = () => {
   const location = useLocation();
   return (
@@ -214,10 +226,9 @@ const AnimatedRoutes: React.FC = () => {
         {/* Public Routes */}
         <Route path="/login" element={<LoginPage />} />
         <Route path="/register" element={<RegisterPage />} />
+        <Route path="/" element={<HomeMapRedirect />} />
         {/* Protected Routes with MainLayout */}
         <Route element={<MainLayout />}>
-          {/* 默认路由重定向到地图：让地图成为主页 */}
-          <Route path="/" element={<Navigate to="/map" replace />} />
           <Route path="/home" element={<HomePage />} />
           <Route path="/hot-ranking" element={<HotRankingPage />} />
           <Route path="/map" element={<MapPage />} />

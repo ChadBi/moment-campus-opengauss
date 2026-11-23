@@ -273,6 +273,8 @@ npm run e2e            # Playwright E2E 测试
 
 项目已部署至华为云：[https://campus.chaina1.com](https://campus.chaina1.com)
 
+访客直接打开线上首页会进入北京大学地图。链接中的 `school` 参数可指定其他校区。
+
 ### 部署架构
 
 混合部署方案：openGauss 容器 + 后端 systemd + 前端 Nginx 静态托管
