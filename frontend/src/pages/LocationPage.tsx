@@ -409,14 +409,16 @@ function LocationPageContent({ locationId }: { locationId?: number }) {
               {detail.summary.summary_text ? (
                 <p className="text-sm text-ink-sub leading-relaxed">{detail.summary.summary_text}</p>
               ) : (
-                <p className="text-sm text-ink-muted">暂无足够近期信息，暂不生成具体结论。</p>
+                <p className="text-sm text-ink-muted">暂无已发布的摘要。</p>
               )}
               <div className="mt-2 text-[11px] text-ink-muted">
                 {detail.summary.generated_at
                   ? `整理于 ${formatRelativeTime(detail.summary.generated_at)} · ${detail.summary.source_count} 条来源`
                   : '来源达到门槛并经管理员审核后才会展示'}
               </div>
-              {detail.summary.stale_at && <p className="mt-1 text-xs text-lamp">有新信息，摘要待更新</p>}
+              {detail.summary.stale_at && Date.parse(detail.summary.stale_at) <= Date.now() && (
+                <p className="mt-1 text-xs text-lamp">摘要待更新</p>
+              )}
               {detail.summary.claims.length > 0 && (
                 <div className="mt-3 space-y-2">
                   {detail.summary.claims.map((claim) => (

@@ -701,7 +701,7 @@ const MapPage: React.FC = () => {
                   <h3 className="text-sm font-semibold text-lake">AI 此刻摘要</h3>
                   <p className="mt-1 line-clamp-3 text-sm leading-relaxed text-ink-sub">{locationSummary.summary_text}</p>
                   <p className="mt-1 text-xs text-ink-muted">
-                    {locationSummary.stale_at ? '待更新 · ' : ''}{locationSummary.source_count} 条来源
+                    {locationSummary.stale_at && Date.parse(locationSummary.stale_at) <= Date.now() ? '待更新 · ' : ''}{locationSummary.source_count} 条来源
                   </p>
                 </section>
               )}

@@ -21,6 +21,7 @@ from app.models import (  # noqa: E402
     Category, Comment, Like, Location, LocationReview, Notification, Post,
     School, SchoolMembership, TopicCollection, TopicCollectionPost, User, ValidationRecord,
 )
+from app.services.location_summary import mark_location_summary_dirty  # noqa: E402
 from campus_activity_content import (  # noqa: E402
     COMMENT_PROMPTS, NICK_PREFIXES, NICK_SUFFIXES, REPLY_LINES, SCENARIOS, post_copy, review_copy,
 )
@@ -230,6 +231,7 @@ async def review_locations(session, school, places, authors, at, rng):
     await bulk_write(session, LocationReview, rows)
     for place in places:
         await _recalc_location_rating(session, place)
+        await mark_location_summary_dirty(session, place.id)
         place.post_count = (await session.execute(select(func.count(Post.id)).where(
             Post.school_id == school.id, Post.location_id == place.id,
             Post.status == "published", Post.is_deleted.is_(False),
