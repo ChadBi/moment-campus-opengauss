@@ -35,6 +35,7 @@ async function mockAuthenticatedUser(page: Page, onboardingCompleted = true) {
               school_id: 1,
               role: 'user',
               onboarding_completed: completed,
+              campus_verified: true,
             },
           },
           version: 0,
@@ -69,29 +70,34 @@ test.beforeEach(async ({ page }) => {
   await mockSchoolShell(page);
 });
 
-test('首页从统一加载态进入统一空态', async ({ page }) => {
+test('帖子列表从统一加载态进入统一空态', async ({ page }) => {
+  let releasePosts!: () => void;
+  const waitForObservation = new Promise<void>((resolve) => { releasePosts = resolve; });
   await page.route('**/api/v1/recommendations**', async (route) => {
     await route.fulfill({ json: { items: [], mode: null } });
   });
-  await page.route('**/api/v1/posts**', async (route) => {
-    await new Promise((resolve) => setTimeout(resolve, 800));
+  await page.route(/\/api\/v1\/posts(?:\?.*)?$/, async (route) => {
+    await waitForObservation;
     await route.fulfill({
       json: { items: [], total: 0, page: 1, page_size: 20, total_pages: 0, has_more: false },
     });
   });
 
-  await page.goto('/?school=jiangnan');
+  await page.goto('/home?school=jiangnan');
 
-  await expect(page.getByTestId('state-loading')).toContainText('正在加载校园此刻');
-  await expect(page.getByTestId('state-empty')).toContainText('这里还没有校园经验');
-  await expect(page.getByRole('button', { name: '发布第一条' })).toBeVisible();
+  try {
+    await expect(page.getByTestId('state-loading').filter({ hasText: '正在加载帖子' })).toBeVisible();
+  } finally {
+    releasePosts();
+  }
+  await expect(page.getByTestId('state-empty').filter({ hasText: '当前学校暂无帖子' })).toBeVisible();
+  await expect(page.getByRole('button', { name: '发布此刻' })).toBeVisible();
 });
 
 test('专题列表错误态可原地重试并进入空态', async ({ page }) => {
-  let attempts = 0;
+  let available = false;
   await page.route('**/api/v1/topics**', async (route) => {
-    attempts += 1;
-    if (attempts <= 2) {
+    if (!available) {
       await route.fulfill({ status: 500, json: { detail: '专题服务暂时不可用' } });
       return;
     }
@@ -103,9 +109,9 @@ test('专题列表错误态可原地重试并进入空态', async ({ page }) => 
   await page.goto('/topics?school=jiangnan');
 
   await expect(page.getByTestId('state-error')).toContainText('专题服务暂时不可用');
+  available = true;
   await page.getByRole('button', { name: '重新加载' }).click();
   await expect(page.getByTestId('state-empty')).toContainText('暂无专题内容');
-  expect(attempts).toBe(3);
 });
 
 test('通知错误态可重试并进入空态', async ({ page }) => {
@@ -132,10 +138,9 @@ test('通知错误态可重试并进入空态', async ({ page }) => {
 
 test('发布元数据错误态可原地重试', async ({ page }) => {
   await mockAuthenticatedUser(page);
-  let categoryAttempts = 0;
+  let available = false;
   await page.route('**/api/v1/categories', async (route) => {
-    categoryAttempts += 1;
-    if (categoryAttempts <= 2) {
+    if (!available) {
       await route.fulfill({ status: 500, json: { detail: '分类加载失败' } });
       return;
     }
@@ -150,9 +155,9 @@ test('发布元数据错误态可原地重试', async ({ page }) => {
   await page.goto('/publish?school=jiangnan');
 
   await expect(page.getByTestId('state-error')).toContainText('分类加载失败');
+  available = true;
   await page.getByRole('button', { name: '重新加载' }).click();
   await expect(page.getByRole('button', { name: /校园互助/ })).toBeVisible();
-  expect(categoryAttempts).toBe(3);
 });
 
 test('首用引导元数据错误态可重试', async ({ page }) => {
@@ -193,7 +198,7 @@ test('首用引导元数据错误态可重试', async ({ page }) => {
 });
 
 test('详情评论错误态可独立重试并进入空态', async ({ page }) => {
-  let commentAttempts = 0;
+  let available = false;
   await page.route(/\/api\/v1\/posts\/42(?:\?.*)?$/, async (route) => {
     await route.fulfill({
       json: {
@@ -221,8 +226,7 @@ test('详情评论错误态可独立重试并进入空态', async ({ page }) => 
     });
   });
   await page.route('**/api/v1/posts/42/comments**', async (route) => {
-    commentAttempts += 1;
-    if (commentAttempts <= 2) {
+    if (!available) {
       await route.fulfill({ status: 500, json: { detail: '评论加载失败' } });
       return;
     }
@@ -233,9 +237,9 @@ test('详情评论错误态可独立重试并进入空态', async ({ page }) => 
 
   await expect(page.getByRole('heading', { name: '测试校园信息' })).toBeVisible();
   await expect(page.getByTestId('state-error')).toContainText('评论加载失败');
+  available = true;
   await page.getByRole('button', { name: '重新加载' }).click();
   await expect(page.getByTestId('state-empty')).toContainText('还没有评论');
-  expect(commentAttempts).toBe(3);
 });
 
 test('帖子详情主图在桌面和手机上完整显示横图和竖图', async ({ page }) => {

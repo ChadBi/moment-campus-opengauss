@@ -1,6 +1,6 @@
 import { useEffect, useRef, useCallback } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useLocation, useSearchParams } from 'react-router-dom';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { schoolsApi } from '../services/schools';
 import { useCampusStore } from '../store/useCampusStore';
 import { useAuthStore } from '../store/useAuthStore';
@@ -27,8 +27,16 @@ import { useUIStore } from '../store/useUIStore';
  */
 export function useSchoolSync(): void {
   const queryClient = useQueryClient();
-  const { pathname } = useLocation();
-  const [searchParams, setSearchParams] = useSearchParams();
+  const { pathname, hash } = useLocation();
+  const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const isAuthPage = ['/login', '/register', '/forgot-password'].includes(pathname);
+  const replaceSchoolInUrl = useCallback((code: string) => {
+    if (isAuthPage) return;
+    const next = new URLSearchParams(searchParams);
+    next.set('school', code);
+    navigate({ pathname, search: next.toString(), hash }, { replace: true });
+  }, [hash, isAuthPage, navigate, pathname, searchParams]);
   const {
     schools,
     setSchools,
@@ -158,9 +166,7 @@ export function useSchoolSync(): void {
         setCurrentSchool(target);
         // 同步 URL（仅当 URL 没有该 code 时才写入，避免无谓的 history push）
         if (searchParams.get('school') !== target.code) {
-          const next = new URLSearchParams(searchParams);
-          next.set('school', target.code);
-          setSearchParams(next, { replace: true });
+          replaceSchoolInUrl(target.code);
         }
         return;
       }
@@ -175,7 +181,7 @@ export function useSchoolSync(): void {
     user,
     currentSchoolCode,
     searchParams,
-    setSearchParams,
+    replaceSchoolInUrl,
     setCurrentSchool,
   ]);
 
@@ -274,9 +280,7 @@ export function useSchoolSync(): void {
       newCode !== prevCode &&
       searchParams.get('school') !== newCode
     ) {
-      const next = new URLSearchParams(searchParams);
-      next.set('school', newCode);
-      setSearchParams(next, { replace: true });
+      replaceSchoolInUrl(newCode);
       // 仅非首次登录初始化时才弹提示：刚登录时切换到正确学校是正常初始化，不提示"无权限"
       // （避免用户每次切换账号登录都看到误导性的"您没有该学校的访问权限"提示）
       if (!isFirstAuthBootstrapRef.current) {
@@ -294,7 +298,7 @@ export function useSchoolSync(): void {
     ensureValidSchool,
     currentSchoolCode,
     searchParams,
-    setSearchParams,
+    replaceSchoolInUrl,
     user,
   ]);
 }

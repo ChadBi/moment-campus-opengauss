@@ -1,5 +1,5 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { Link, useParams, useNavigate } from 'react-router-dom';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Link, useParams, useNavigate, useLocation } from 'react-router-dom';
 import { postsApi } from '../services/posts';
 import { commentsApi } from '../services/comments';
 import { interactionsApi } from '../services/interactions';
@@ -15,9 +15,9 @@ import { Badge } from '../components/ui/Badge';
 import { Button } from '../components/ui/Button';
 import { Toast } from '../components/ui/Toast';
 import { EmptyState, ErrorState, LoadingState } from '../components/state';
+import { PostStatusBadge } from '../components/PostStatusBadge';
 import { VerifiedBadge } from '../components/VerifiedBadge';
 import { useAuthStore } from '../store/useAuthStore';
-import { VerifyGate } from '../components/VerifyGate';
 import { useCampusStore } from '../store/useCampusStore';
 import { canWriteInCurrentSchool, isRegistrationSchool } from '../utils/campus-permission';
 import {
@@ -40,6 +40,8 @@ import {
   Copy,
   Check,
   ArrowLeft,
+  MoreHorizontal,
+  ShieldCheck,
 } from 'lucide-react';
 import { logger } from '../utils/logger';
 import { formatDateTime, formatRelativeTime as formatDate } from '../utils/date';
@@ -53,15 +55,6 @@ const REPORT_OPTIONS: Array<{ value: ReportType; label: string }> = [
   { value: 'expired_info', label: '信息过期' },
   { value: 'other', label: '其他' },
 ];
-
-const STATUS_BADGE_CONFIG: Record<string, { variant: 'default' | 'success' | 'warning' | 'danger' | 'info'; label: string }> = {
-  draft: { variant: 'default', label: '草稿' },
-  pending: { variant: 'warning', label: '待审核' },
-  published: { variant: 'success', label: '已发布' },
-  expired: { variant: 'default', label: '已过期' },
-  conflict: { variant: 'danger', label: '冲突中' },
-  archived: { variant: 'default', label: '已归档' },
-};
 
 const VALIDATION_OPTIONS: Array<{
   type: ValidationType;
@@ -110,9 +103,70 @@ function formatExpireCountdown(expireAt?: string): { text: string; expired: bool
   return { text: `${minutes}分钟后过期`, expired: false };
 }
 
+const controlFocus = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lake focus-visible:ring-offset-2';
+
+function CommentComposer({
+  value, onChange, onSubmit, onCancel, targetName, submitting, disabled,
+}: {
+  value: string;
+  onChange: (value: string) => void;
+  onSubmit: () => void;
+  onCancel?: () => void;
+  targetName?: string;
+  submitting: boolean;
+  disabled?: boolean;
+}) {
+  const formRef = useRef<HTMLFormElement>(null);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
+
+  useEffect(() => {
+    if (!targetName) return;
+    inputRef.current?.focus({ preventScroll: true });
+    formRef.current?.scrollIntoView({ block: 'nearest' });
+  }, [targetName]);
+
+  return (
+    <form
+      ref={formRef}
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (!submitting && !disabled && value.trim()) onSubmit();
+      }}
+      className={`scroll-mb-24 scroll-mt-32 rounded-[12px] border border-line bg-mist/60 p-3 focus-within:border-lake/60 md:scroll-mb-6 ${targetName ? 'mt-2' : ''}`}
+    >
+      <label className="block text-sm font-medium text-ink">
+        <span className="block break-words pb-1.5">{targetName ? `回复 ${targetName}` : '发表评论'}</span>
+        <textarea
+          ref={inputRef}
+          value={value}
+          onChange={(event) => onChange(event.target.value)}
+          placeholder={targetName ? '写下你的回复…' : '写下你的评论…'}
+          className={`block w-full min-w-0 resize-y rounded-[8px] border border-line bg-paper px-3 py-2 text-base text-ink placeholder:text-ink-muted ${controlFocus}`}
+          rows={2}
+        />
+      </label>
+      <div className="mt-2 flex flex-wrap justify-end gap-2">
+        {onCancel && (
+          <Button type="button" variant="text" size="sm" className="min-h-11 whitespace-nowrap" disabled={submitting} onClick={onCancel}>
+            取消
+          </Button>
+        )}
+        <Button type="submit" size="sm" variant="info" className="min-h-11 whitespace-nowrap" loading={submitting} disabled={disabled || !value.trim()}>
+          {targetName ? '发送回复' : '发送评论'}
+        </Button>
+      </div>
+    </form>
+  );
+}
+
 const PostDetailPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
+  const location = useLocation();
+  const commentsHeadingRef = useRef<HTMLHeadingElement>(null);
+  const postMenuRef = useRef<HTMLDetailsElement>(null);
+  const reportDescriptionRef = useRef<HTMLTextAreaElement>(null);
+  const replyTriggerRef = useRef<HTMLButtonElement>(null);
   const { isAuthenticated, user } = useAuthStore();
   const currentSchoolId = useCampusStore((s) => s.currentSchoolId);
   const campusVerified = canWriteInCurrentSchool(user, currentSchoolId);
@@ -125,7 +179,9 @@ const PostDetailPage: React.FC = () => {
   const [commentsLoading, setCommentsLoading] = useState(true);
   const [commentsError, setCommentsError] = useState<string | null>(null);
   const [commentText, setCommentText] = useState('');
-  const [submitting, setSubmitting] = useState(false);
+  const [submitting, setSubmitting] = useState<'comment' | 'reply' | null>(null);
+  const [liking, setLiking] = useState(false);
+  const [validating, setValidating] = useState(false);
   const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' | 'warning' | 'info' } | null>(null);
   const [showReportForm, setShowReportForm] = useState(false);
   const [reportType, setReportType] = useState<ReportType>('spam');
@@ -139,15 +195,45 @@ const PostDetailPage: React.FC = () => {
     setBrokenImgUrls((prev) => (prev.has(src) ? prev : new Set(prev).add(src)));
   };
   // DSC-02.1: 评论回复表单（按 comment.id 维护一个输入框；为 null 表示未在回复任何评论）
-  const [replyTarget, setReplyTarget] = useState<{ comment: Comment } | null>(null);
+  const [replyTarget, setReplyTarget] = useState<Comment | null>(null);
   const [replyText, setReplyText] = useState('');
   // UX-01.2 / UX-01.3: 复制成功反馈态
   const [copiedField, setCopiedField] = useState<'address' | 'link' | null>(null);
   // UX-01.3: 是否支持原生分享
-  const canNativeShare = typeof navigator !== 'undefined'
-    && typeof (navigator as Navigator & { canShare?: (data?: ShareData) => boolean }).canShare === 'function';
+  const canNativeShare = typeof navigator !== 'undefined' && typeof navigator.share === 'function';
   // 当前学校 code（用于构造分享 URL 含 school_code）
   const currentSchoolCode = useCampusStore((s) => s.currentSchoolCode);
+  const permissionLink = !isAuthenticated
+    ? `/login?redirect=${encodeURIComponent(location.pathname + location.search)}`
+    : readOnlyOtherSchool ? '/profile#campus' : '/profile#verification';
+  const permissionAction = !isAuthenticated ? '去登录' : readOnlyOtherSchool ? '切换学校' : '去认证';
+
+  const openCommentSection = () => {
+    commentsHeadingRef.current?.focus({ preventScroll: true });
+    commentsHeadingRef.current?.scrollIntoView({ block: 'start' });
+  };
+
+  const startReply = (target: Comment, trigger: HTMLButtonElement) => {
+    if (submitting) return;
+    if (replyTarget?.id !== target.id) setReplyText('');
+    replyTriggerRef.current = trigger;
+    setReplyTarget(target);
+  };
+
+  const finishReply = () => {
+    setReplyTarget(null);
+    setReplyText('');
+    replyTriggerRef.current?.focus();
+  };
+
+  useEffect(() => {
+    if (showReportForm) reportDescriptionRef.current?.focus();
+  }, [showReportForm]);
+
+  const closeReport = () => {
+    setShowReportForm(false);
+    postMenuRef.current?.querySelector('summary')?.focus();
+  };
 
   /**
    * 加载帖子详情。
@@ -166,15 +252,15 @@ const PostDetailPage: React.FC = () => {
     } catch (err: unknown) {
       logger.error('加载帖子失败:', err);
       const e = err as { response?: { data?: { detail?: string } } };
-      setPostError(e?.response?.data?.detail || '加载帖子失败');
+      if (!silent) setPostError(e?.response?.data?.detail || '加载帖子失败');
     } finally {
       if (!silent) setLoading(false);
     }
   };
 
-  const loadComments = async () => {
+  const loadComments = async (silent = false) => {
     try {
-      setCommentsLoading(true);
+      if (!silent) setCommentsLoading(true);
       setCommentsError(null);
       const response = await commentsApi.getComments(Number(id));
       setComments(response.items || []);
@@ -183,7 +269,7 @@ const PostDetailPage: React.FC = () => {
       const e = err as { response?: { data?: { detail?: string } } };
       setCommentsError(e?.response?.data?.detail || '加载评论失败');
     } finally {
-      setCommentsLoading(false);
+      if (!silent) setCommentsLoading(false);
     }
   };
 
@@ -210,11 +296,9 @@ const PostDetailPage: React.FC = () => {
   const expireCountdown = useMemo(() => formatExpireCountdown(post?.expire_at), [post?.expire_at]);
 
   const handleValidate = async (type: ValidationType) => {
-    if (!isAuthenticated) {
-      setToast({ message: '请先登录后再进行验证', type: 'warning' });
-      return;
-    }
+    if (!canInteract || validating) return;
     const current = userValidationType;
+    setValidating(true);
     try {
       await interactionsApi.validatePost(Number(id), type);
       if (current === type) {
@@ -224,17 +308,17 @@ const PostDetailPage: React.FC = () => {
       } else {
         setToast({ message: '验证已提交', type: 'success' });
       }
-      void loadPost(true, true);  // silent=true：不切 loading，避免整页闪屏
+      await loadPost(true, true);
     } catch {
-      setToast({ message: '验证失败', type: 'error' });
+      setToast({ message: '验证失败，请重试', type: 'error' });
+    } finally {
+      setValidating(false);
     }
   };
 
   const handleLike = async () => {
-    if (!isAuthenticated) {
-      setToast({ message: '请先登录', type: 'warning' });
-      return;
-    }
+    if (!canInteract || liking) return;
+    setLiking(true);
     try {
       const resp = await interactionsApi.likePost(Number(id));
       setPost((prev) => (prev ? {
@@ -244,70 +328,60 @@ const PostDetailPage: React.FC = () => {
       } : prev));
       setToast({ message: resp.is_liked ? '点赞成功' : '已取消点赞', type: 'success' });
     } catch {
-      setToast({ message: '操作失败', type: 'error' });
+      setToast({ message: '操作失败，请重试', type: 'error' });
+    } finally {
+      setLiking(false);
     }
   };
 
-  const handleComment = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!isAuthenticated) {
-      setToast({ message: '请先登录', type: 'warning' });
-      return;
-    }
+  const handleComment = async () => {
+    if (!canInteract || submitting) return;
     if (!commentText.trim()) {
       setToast({ message: '请输入评论内容', type: 'warning' });
       return;
     }
     try {
-      setSubmitting(true);
+      setSubmitting('comment');
       await commentsApi.createComment(Number(id), commentText);
       setCommentText('');
-      void loadComments();
+      void loadComments(true);
       setPost((prev) => (prev ? { ...prev, comment_count: prev.comment_count + 1 } : prev));
       setToast({ message: '评论成功', type: 'success' });
     } catch {
-      setToast({ message: '评论失败', type: 'error' });
+      setToast({ message: '评论发送失败，请重试', type: 'error' });
     } finally {
-      setSubmitting(false);
+      setSubmitting(null);
     }
   };
 
   // DSC-02.1: 回复评论（嵌套回复，统一挂在父评论下）
   const handleReply = async (parent: Comment) => {
-    if (!isAuthenticated) {
-      setToast({ message: '请先登录', type: 'warning' });
-      return;
-    }
+    if (!canInteract || submitting) return;
     if (!replyText.trim()) {
       setToast({ message: '请输入回复内容', type: 'warning' });
       return;
     }
     try {
-      setSubmitting(true);
+      setSubmitting('reply');
       await commentsApi.createComment(
         Number(id),
         replyText,
         parent.parent_id ?? parent.id, // 已是子评论时仍挂在同一顶级父评论下
         parent.user_id ?? undefined // 被回复者：匿名评论没有可回复的用户 ID
       );
-      setReplyText('');
-      setReplyTarget(null);
-      void loadComments();
+      finishReply();
+      void loadComments(true);
       setPost((prev) => (prev ? { ...prev, comment_count: prev.comment_count + 1 } : prev));
       setToast({ message: '回复成功', type: 'success' });
     } catch {
-      setToast({ message: '回复失败', type: 'error' });
+      setToast({ message: '回复发送失败，请重试', type: 'error' });
     } finally {
-      setSubmitting(false);
+      setSubmitting(null);
     }
   };
 
   const handleReport = async () => {
-    if (reporting) return;
-    if (!isAuthenticated) {
-      setToast({ message: '请先登录后再举报', type: 'warning' });
-      return;
-    }
+    if (!canInteract || reporting) return;
     if (!reportDescription.trim()) {
       setToast({ message: '请填写举报描述', type: 'warning' });
       return;
@@ -316,7 +390,7 @@ const PostDetailPage: React.FC = () => {
       setReporting(true);
       await interactionsApi.reportPost(Number(id), reportType, reportDescription.trim());
       setToast({ message: '举报已提交，管理员将尽快处理', type: 'success' });
-      setShowReportForm(false);
+      closeReport();
       setReportDescription('');
       setReportType('spam');
     } catch (error: unknown) {
@@ -438,12 +512,42 @@ const PostDetailPage: React.FC = () => {
   // DSC-02.1: 图片轮播
   const images = post.images ?? [];
   const activeImage = images[activeImageIndex];
+  const validityStatus = governance?.validity_status;
+  const renderReplyActions = (target: Comment) => {
+    if (!canInteract) return null;
+    const isOpen = replyTarget?.id === target.id;
+
+    return (
+      <>
+        <button
+          type="button"
+          aria-expanded={isOpen}
+          className={`inline-flex min-h-11 items-center gap-1.5 rounded-md px-2 text-xs font-medium text-lake hover:bg-paper-hover ${controlFocus}`}
+          onClick={(event) => startReply(target, event.currentTarget)}
+        >
+          <CornerDownRight size={13} aria-hidden="true" />
+          回复
+        </button>
+        {isOpen && (
+          <CommentComposer
+            targetName={target.author?.nickname || '匿名用户'}
+            value={replyText}
+            onChange={setReplyText}
+            onSubmit={() => void handleReply(target)}
+            onCancel={finishReply}
+            submitting={submitting === 'reply'}
+            disabled={submitting === 'comment'}
+          />
+        )}
+      </>
+    );
+  };
 
   return (
     <div className="mx-auto max-w-3xl py-3 sm:py-4">
       <button
         onClick={() => navigate(-1)}
-        className="flex items-center gap-1 text-sm text-ink-muted hover:text-lake mb-3"
+        className={`mb-2 inline-flex min-h-10 items-center gap-1 rounded-md px-1.5 text-sm text-ink-muted hover:text-lake ${controlFocus}`}
       >
         <ArrowLeft size={16} /> 返回
       </button>
@@ -454,11 +558,7 @@ const PostDetailPage: React.FC = () => {
         <header className="px-4 pb-3 pt-4 sm:px-6 sm:pt-5">
           <div className="flex items-center gap-2 mb-3 flex-wrap">
             <Badge>{post.category?.name || '未分类'}</Badge>
-            {post.status && STATUS_BADGE_CONFIG[post.status] && (
-              <Badge variant={STATUS_BADGE_CONFIG[post.status].variant}>
-                {STATUS_BADGE_CONFIG[post.status].label}
-              </Badge>
-            )}
+            {post.status && <PostStatusBadge status={post.status} />}
             {post.lost_type && LOST_TYPE_LABELS[post.lost_type] && (
               <Badge variant="warning">{LOST_TYPE_LABELS[post.lost_type]}</Badge>
             )}
@@ -488,10 +588,21 @@ const PostDetailPage: React.FC = () => {
                   </span>
                 )}
               </div>
-              <div className="text-xs text-ink-muted flex items-center gap-1">
-                <MapPin size={11} />
-                {post.location?.id ? <Link to={`/locations/${post.location.id}`} className="text-lake hover:underline">{post.location.name}</Link> : '未知地点'}
-              </div>
+              {post.location && (
+                <div className="flex flex-wrap items-center gap-x-2 text-xs text-ink-muted">
+                  <Link
+                    to={`/locations/${post.location.id}`}
+                    className={`inline-flex min-h-9 min-w-0 items-center gap-1 rounded-md text-lake hover:underline ${controlFocus}`}
+                  >
+                    <MapPin size={13} className="shrink-0" aria-hidden="true" />
+                    <span className="break-words">{post.location.name}</span>
+                  </Link>
+                  <Button type="button" variant="text" size="sm" className="!px-2 whitespace-nowrap" onClick={handleCopyAddress}
+                    icon={copiedField === 'address' ? <Check size={13} /> : <Copy size={13} />}>
+                    {copiedField === 'address' ? '地址已复制' : '复制地址'}
+                  </Button>
+                </div>
+              )}
             </div>
           </div>
         </header>
@@ -518,18 +629,6 @@ const PostDetailPage: React.FC = () => {
               <Phone size={14} className="text-grass" />
               <span className="text-ink-muted">联系方式：</span>
               <span className="font-data text-ink break-all">{post.contact_info}</span>
-            </div>
-          )}
-          {!isAuthenticated && (
-            <div className="text-xs text-ink-muted/80 bg-paper-hover rounded-[8px] px-3 py-2 inline-block">
-              登录并完成校园身份认证后可查看联系方式、参与投票与评论
-            </div>
-          )}
-          {isAuthenticated && !campusVerified && (
-            <div className="text-xs text-ink-muted/80 bg-paper-hover rounded-[8px] px-3 py-2 inline-block">
-              {readOnlyOtherSchool
-                ? '当前学校仅支持浏览，请切回注册学校后参与投票、点赞、评论与举报'
-                : '完成校园身份认证后可参与投票、点赞、评论与举报'}
             </div>
           )}
         </div>
@@ -598,6 +697,7 @@ const PostDetailPage: React.FC = () => {
                           idx === activeImageIndex ? 'border-lake' : 'border-line/40 hover:border-line'
                         }`}
                         aria-label={`查看第 ${idx + 1} 张图片`}
+                        aria-pressed={idx === activeImageIndex}
                       >
                         {broken ? (
                           <div className="w-full h-full flex items-center justify-center">
@@ -621,73 +721,103 @@ const PostDetailPage: React.FC = () => {
           </>
         )}
 
-        {/* 墨线分隔 */}
-        <div className="mx-6 border-t border-ink-divider" />
-
-        {/* 统计与验证条 */}
-        <div className="px-6 py-4">
-          <div className="flex items-center gap-5 text-sm text-ink-muted">
-            <span className="flex items-center gap-1.5">
-              <Eye size={15} />
-              <span className="font-data font-bold text-ink">{post.view_count || 0}</span>
-              <span className="hidden sm:inline">浏览</span>
+        <div className="flex flex-wrap items-center gap-x-1 gap-y-1 border-t border-line px-3 py-2 text-sm sm:px-5">
+          <span className="inline-flex min-h-11 items-center gap-1.5 px-2 text-xs text-ink-muted">
+            <Eye size={15} aria-hidden="true" />
+            <span className="font-data">{post.view_count || 0}</span>
+            <span className="sr-only">次浏览</span>
+          </span>
+          {canInteract ? (
+            <Button type="button" variant="text" size="sm" className={`min-h-11 !px-2 whitespace-nowrap ${post.is_liked ? '!text-lamp' : ''}`}
+              onClick={handleLike} disabled={liking} aria-pressed={Boolean(post.is_liked)}
+              icon={<Heart size={15} fill={post.is_liked ? 'currentColor' : 'none'} aria-hidden="true" />}>
+              {post.is_liked ? '已点赞' : '点赞'} <span className="font-data">{post.like_count || 0}</span>
+            </Button>
+          ) : (
+            <span className="inline-flex min-h-11 items-center gap-1.5 px-2 text-xs text-ink-muted">
+              <Heart size={15} aria-hidden="true" />
+              <span className="font-data">{post.like_count || 0}</span>
+              <span className="sr-only">次点赞</span>
             </span>
-            <span className="flex items-center gap-1.5">
-              <Heart size={15} />
-              <span className="font-data font-bold text-ink">{post.like_count || 0}</span>
-              <span className="hidden sm:inline">赞</span>
-            </span>
-            <span className="flex items-center gap-1.5">
-              <MessageCircle size={15} />
-              <span className="font-data font-bold text-ink">{post.comment_count || 0}</span>
-              <span className="hidden sm:inline">评论</span>
-            </span>
+          )}
+          <Button type="button" variant="text" size="sm" className="min-h-11 !px-2 whitespace-nowrap"
+            onClick={openCommentSection} icon={<MessageCircle size={15} aria-hidden="true" />}>
+            评论 <span className="font-data">{post.comment_count || 0}</span>
+          </Button>
+          <div className="ml-auto flex items-center gap-1">
+            <Button type="button" variant="text" size="sm" className="min-h-11 !px-2 whitespace-nowrap" onClick={handleNativeShare}
+              icon={copiedField === 'link' ? <Check size={15} /> : canNativeShare ? <Share2 size={15} /> : <Link2 size={15} />}>
+              {copiedField === 'link' ? '链接已复制' : canNativeShare ? '分享' : '复制链接'}
+            </Button>
+            {canInteract && (
+              <details
+                ref={postMenuRef}
+                className="relative"
+                onBlur={(event) => {
+                  if (!event.currentTarget.contains(event.relatedTarget)) event.currentTarget.open = false;
+                }}
+                onKeyDown={(event) => {
+                  if (event.key !== 'Escape' || !event.currentTarget.open) return;
+                  event.currentTarget.open = false;
+                  event.currentTarget.querySelector('summary')?.focus();
+                }}
+              >
+                <summary aria-label="更多操作" className={`grid h-11 w-11 cursor-pointer list-none place-items-center rounded-lg text-ink-sub hover:bg-paper-hover [&::-webkit-details-marker]:hidden ${controlFocus}`}>
+                  <MoreHorizontal size={18} aria-hidden="true" />
+                </summary>
+                <div className="absolute right-0 top-full z-10 min-w-28 rounded-[10px] border border-line bg-paper p-1 shadow-sm">
+                  <Button type="button" variant="text" size="sm" className="min-h-11 w-full whitespace-nowrap" icon={<Flag size={14} />}
+                    onClick={() => {
+                      if (postMenuRef.current) postMenuRef.current.open = false;
+                      setShowReportForm(true);
+                    }}>
+                    举报
+                  </Button>
+                </div>
+              </details>
+            )}
           </div>
+        </div>
 
-          {totalValidations > 0 && (
-            <div className="mt-4">
-              <div className="flex items-center justify-between text-xs mb-1.5">
-                <span className="text-ink-muted flex items-center gap-1">
-                  <CheckCircle2 size={12} className="text-grass" />
-                  协同验证
-                </span>
-                <span className="text-ink-muted">
-                  {totalValidations} 人参与
-                  {governance?.validity_status === 'valid' && <span className="text-grass ml-1">· 有效</span>}
-                  {governance?.validity_status === 'invalid' && <span className="text-danger ml-1">· 无效</span>}
-                  {governance?.validity_status === 'uncertain' && <span className="text-[#b89230] ml-1">· 待定</span>}
-                </span>
+        <section aria-labelledby="post-validation-heading" className="border-t border-line bg-mist/45 px-4 py-4 sm:px-6">
+          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+            <h2 id="post-validation-heading" className="flex items-center gap-1.5 text-sm font-semibold text-ink">
+              <ShieldCheck size={16} className="text-lake" aria-hidden="true" /> 协同验证
+            </h2>
+            <div className="flex items-center gap-2 text-xs text-ink-muted">
+              <span className="font-data">{totalValidations} 人参与</span>
+              {validityStatus === 'valid' && <Badge variant="success">有效</Badge>}
+              {validityStatus === 'invalid' && <Badge variant="danger">无效</Badge>}
+              {validityStatus === 'uncertain' && <Badge variant="warning">待定</Badge>}
+            </div>
+          </div>
+          {totalValidations > 0 ? (
+            <div className="mb-2 mt-3">
+              <div aria-hidden="true" className="flex h-1.5 overflow-hidden rounded-full bg-line">
+                <div className="h-full bg-grass" style={{ width: `${confirmPercent}%` }} />
+                <div className="h-full bg-danger" style={{ width: `${refutePercent}%` }} />
               </div>
-              <div className="h-2 bg-mist rounded-full overflow-hidden flex gap-0">
-                <div
-                  className="bg-grass h-full transition-all duration-500"
-                  style={{ width: `${confirmPercent}%` }}
-                />
-                <div
-                  className="bg-danger h-full transition-all duration-500"
-                  style={{ width: `${refutePercent}%` }}
-                />
-              </div>
-              <div className="flex justify-between text-xs mt-1">
-                <span className="text-grass font-medium font-data">{confirmCount} 证实</span>
-                <span className="text-danger font-medium font-data">{refuteCount} 证伪</span>
+              <div className="mt-2 flex justify-between text-xs font-medium">
+                <span className="text-grass">证实 <span className="font-data">{confirmCount}</span></span>
+                <span className="text-danger">证伪 <span className="font-data">{refuteCount}</span></span>
               </div>
             </div>
+          ) : (
+            <p className="mt-2 text-xs text-ink-muted">还没有人验证这条信息。</p>
           )}
-
-          {/* DSC-02.1: 投票按钮仅已认证用户可见（后端会再次校验） */}
           {canInteract && (
-            <div className="flex flex-wrap gap-2 mt-4">
-              {VALIDATION_OPTIONS.map(opt => {
+            <div className="mt-3 flex flex-wrap items-center gap-2" aria-label="我的验证">
+              {VALIDATION_OPTIONS.map((opt) => {
                 const isActive = userValidationType === opt.type;
                 return (
                   <button
                     key={opt.type}
-                    onClick={() => handleValidate(opt.type)}
-                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[10px] text-xs font-medium border transition-all ${
-                      isActive
-                        ? opt.activeClass
-                        : `bg-paper border-line ${opt.color} hover:bg-paper-hover`
+                    type="button"
+                    aria-pressed={isActive}
+                    disabled={validating}
+                    onClick={() => void handleValidate(opt.type)}
+                    className={`inline-flex min-h-11 items-center gap-1.5 whitespace-nowrap rounded-[9px] border px-3 text-xs font-medium transition-colors disabled:opacity-60 ${controlFocus} ${
+                      isActive ? opt.activeClass : `border-line bg-paper ${opt.color} hover:bg-paper-hover`
                     }`}
                   >
                     {opt.icon}
@@ -695,79 +825,19 @@ const PostDetailPage: React.FC = () => {
                   </button>
                 );
               })}
-              {userValidationType && (
-                <span className="text-xs text-ink-muted self-center ml-1">
-                  · 再点一次取消
-                </span>
-              )}
+              {(userValidationType || validating) && <span className="text-xs text-ink-muted">{validating ? '正在更新…' : '再次点击可取消'}</span>}
             </div>
           )}
-        </div>
-
-        {/* 底部操作栏 */}
-        <div className="px-6 py-4 border-t border-ink-divider flex flex-wrap gap-2 items-center">
-          {canInteract && (
-            <Button
-              variant={post.is_liked ? 'secondary' : 'primary'}
-              size="sm"
-              onClick={handleLike}
-              icon={<Heart size={14} fill={post.is_liked ? 'currentColor' : 'none'} />}
-              className="min-w-[92px]"
-            >
-              {post.is_liked ? '已点赞' : '点赞'}
-            </Button>
-          )}
-
-          {/* UX-01.2: 复制地点地址 */}
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={handleCopyAddress}
-            icon={copiedField === 'address' ? <Check size={14} /> : <Copy size={14} />}
-            disabled={!post.location}
-          >
-            {copiedField === 'address' ? '已复制' : '复制地址'}
-          </Button>
-
-          {/* UX-01.2: 复制深链接（含 school_code + post_id） */}
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={handleCopyLink}
-            icon={copiedField === 'link' ? <Check size={14} /> : <Link2 size={14} />}
-          >
-            {copiedField === 'link' ? '已复制' : '复制链接'}
-          </Button>
-
-          {/* UX-01.3: 系统原生分享（不支持时回退复制链接） */}
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={handleNativeShare}
-            icon={<Share2 size={14} />}
-          >
-            {canNativeShare ? '分享' : '复制链接'}
-          </Button>
-
-          {canInteract && (
-            <Button
-              variant="text"
-              size="sm"
-              icon={<Flag size={14} />}
-              onClick={() => setShowReportForm(!showReportForm)}
-            >
-              举报
-            </Button>
-          )}
-        </div>
+        </section>
 
         {/* 举报表单 */}
         {showReportForm && canInteract && (
-          <div className="mx-6 mb-4 p-4 bg-paper-hover rounded-[10px] border border-line/80">
+          <div className="m-4 rounded-[12px] border border-line bg-paper-hover p-4 sm:mx-6" onKeyDown={(event) => { if (event.key === 'Escape' && !reporting) closeReport(); }}>
             <div className="flex items-center justify-between mb-3">
               <h3 className="font-display font-bold text-sm text-lake">举报这条信息</h3>
               <button
-                onClick={() => setShowReportForm(false)}
+                onClick={closeReport}
+                disabled={reporting}
                 className="text-ink-muted hover:text-ink transition-colors"
                 aria-label="关闭举报表单"
               >
@@ -782,6 +852,7 @@ const PostDetailPage: React.FC = () => {
                     <button
                       key={opt.value}
                       type="button"
+                      aria-pressed={reportType === opt.value}
                       onClick={() => setReportType(opt.value)}
                       className={`px-3 py-1.5 rounded-[10px] text-xs font-medium border transition-all ${
                         reportType === opt.value
@@ -795,8 +866,10 @@ const PostDetailPage: React.FC = () => {
                 </div>
               </div>
               <div>
-                <label className="block text-xs text-ink-muted mb-1.5">举报描述</label>
+                <label htmlFor="report-description" className="mb-1.5 block text-xs text-ink-muted">举报描述</label>
                 <textarea
+                  id="report-description"
+                  ref={reportDescriptionRef}
                   value={reportDescription}
                   onChange={(e) => setReportDescription(e.target.value)}
                   placeholder="请详细描述举报原因..."
@@ -809,7 +882,8 @@ const PostDetailPage: React.FC = () => {
                 <Button
                   variant="text"
                   size="sm"
-                  onClick={() => setShowReportForm(false)}
+                  onClick={closeReport}
+                  disabled={reporting}
                 >
                   取消
                 </Button>
@@ -828,37 +902,40 @@ const PostDetailPage: React.FC = () => {
         )}
       </article>
 
-      {/* 评论区长卷 */}
-      <section className="bg-paper rounded-[16px] border border-line/60 shadow-md mt-4 overflow-hidden">
-        <div className="px-6 pt-5 pb-3">
-          <h2 className="font-display font-bold text-lg text-lake">
-            评论 <span className="font-data text-ink-muted">({comments.length})</span>
+      <section aria-labelledby="post-comments-heading" className="mt-4 rounded-[16px] border border-line bg-paper">
+        <div className="px-4 pb-3 pt-4 sm:px-6">
+          <h2
+            id="post-comments-heading"
+            ref={commentsHeadingRef}
+            tabIndex={-1}
+            className={`scroll-mt-32 rounded-md font-display text-lg font-bold text-lake ${controlFocus}`}
+          >
+            评论 <span className="ml-1 font-data text-sm text-ink-muted">{post.comment_count ?? comments.length}</span>
           </h2>
         </div>
 
-        <div className="px-6 pb-4">
-          {isAuthenticated ? (
-            /* D4: 已登录未认证用户仅只读——评论需先完成校园身份认证 */
-            <div className="mb-5">
-              <VerifyGate compact message="完成校园身份认证后即可发表评论">
-                <form onSubmit={handleComment}>
-                  <div className="flex gap-2">
-                    <input
-                      value={commentText}
-                      onChange={(e) => setCommentText(e.target.value)}
-                      placeholder="写下你的评论..."
-                      className="flex-1 h-10 px-3.5 bg-paper border border-line rounded-[10px] text-[14px] text-ink placeholder:text-ink-muted/60 transition-colors focus:outline-none focus:border-lake"
-                    />
-                    <Button type="submit" loading={submitting} size="sm">
-                      发布
-                    </Button>
-                  </div>
-                </form>
-              </VerifyGate>
-            </div>
+        <div className="px-4 pb-4 sm:px-6">
+          {canInteract ? (
+            <CommentComposer
+              value={commentText}
+              onChange={setCommentText}
+              onSubmit={() => void handleComment()}
+              submitting={submitting === 'comment'}
+              disabled={submitting === 'reply'}
+            />
           ) : (
-            <div className="text-center py-3 text-ink-muted text-sm mb-5 bg-paper-hover rounded-[10px]">
-              请先登录后再评论
+            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-[12px] border border-line bg-mist/60 px-3 py-2">
+              <p className="flex min-w-0 flex-1 basis-36 items-start gap-2 text-xs leading-relaxed text-ink-sub">
+                <ShieldCheck size={16} className="mt-0.5 shrink-0 text-lake" aria-hidden="true" />
+                {readOnlyOtherSchool
+                  ? '当前学校仅可浏览。切回注册学校后可评论、点赞与验证。'
+                  : isAuthenticated
+                    ? '完成学校认证后可评论、点赞与验证。'
+                    : '登录并完成学校认证后可评论、点赞与验证。'}
+              </p>
+              <Link to={permissionLink} className={`inline-flex min-h-11 items-center rounded-md px-2 text-sm font-medium text-lake hover:underline ${controlFocus}`}>
+                {permissionAction}
+              </Link>
             </div>
           )}
         </div>
@@ -885,7 +962,7 @@ const PostDetailPage: React.FC = () => {
               {comments.map((comment, idx) => (
                 <div
                   key={comment.id}
-                  className={`px-6 py-4 ${idx > 0 ? 'border-t border-ink-divider/60' : ''}`}
+                  className={`px-4 py-4 sm:px-6 ${idx > 0 ? 'border-t border-ink-divider/60' : ''}`}
                 >
                   {/* 顶级评论 */}
                   <div className="flex gap-3">
@@ -896,7 +973,7 @@ const PostDetailPage: React.FC = () => {
                       className="flex-shrink-0"
                     />
                     <div className="flex-1 min-w-0">
-                      <div className="flex items-center gap-2 mb-1">
+                      <div className="mb-1 flex flex-wrap items-center gap-x-2 gap-y-1">
                         <span className="font-medium text-ink text-sm flex items-center gap-1">
                           {comment.author?.nickname || '匿名用户'}
                           {comment.author?.is_verified && <VerifiedBadge />}
@@ -910,51 +987,8 @@ const PostDetailPage: React.FC = () => {
                           {formatDate(comment.created_at)}
                         </span>
                       </div>
-                      <p className="text-ink text-[14px] leading-[1.7]">{comment.content}</p>
-                      {canInteract && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setReplyTarget({ comment });
-                            setReplyText('');
-                          }}
-                          className="mt-2 inline-flex items-center gap-1 text-xs text-ink-muted hover:text-lake transition-colors"
-                        >
-                          <CornerDownRight size={11} />
-                          回复
-                        </button>
-                      )}
-
-                      {/* 回复输入框：当前顶级评论被点击回复时展示 */}
-                      {replyTarget?.comment.id === comment.id && (
-                        <div className="mt-3 flex gap-2">
-                          <input
-                            value={replyText}
-                            onChange={(e) => setReplyText(e.target.value)}
-                            placeholder={`回复 ${comment.author?.nickname || '匿名用户'}...`}
-                            className="flex-1 h-9 px-3 bg-paper border border-line rounded-[8px] text-[13px] text-ink placeholder:text-ink-muted/60 transition-colors focus:outline-none focus:border-lake"
-                          />
-                          <Button
-                            size="sm"
-                            variant="primary"
-                            loading={submitting}
-                            onClick={() => handleReply(comment)}
-                            disabled={!replyText.trim()}
-                          >
-                            回复
-                          </Button>
-                          <Button
-                            size="sm"
-                            variant="text"
-                            onClick={() => {
-                              setReplyTarget(null);
-                              setReplyText('');
-                            }}
-                          >
-                            取消
-                          </Button>
-                        </div>
-                      )}
+                      <p className="whitespace-pre-wrap break-words text-ink text-[14px] leading-[1.7]">{comment.content}</p>
+                      {renderReplyActions(comment)}
 
                       {/* 嵌套回复列表 */}
                       {comment.replies && comment.replies.length > 0 && (
@@ -987,20 +1021,8 @@ const PostDetailPage: React.FC = () => {
                                     {formatDate(reply.created_at)}
                                   </span>
                                 </div>
-                                <p className="text-ink text-[13px] leading-[1.6]">{reply.content}</p>
-                                {canInteract && (
-                                  <button
-                                    type="button"
-                                    onClick={() => {
-                                      setReplyTarget({ comment });
-                                      setReplyText('');
-                                    }}
-                                    className="mt-1 inline-flex items-center gap-1 text-xs text-ink-muted hover:text-lake transition-colors"
-                                  >
-                                    <CornerDownRight size={10} />
-                                    回复
-                                  </button>
-                                )}
+                                <p className="whitespace-pre-wrap break-words text-ink text-[13px] leading-[1.6]">{reply.content}</p>
+                                {renderReplyActions(reply)}
                               </div>
                             </div>
                           ))}

@@ -65,3 +65,34 @@ test('目录里没有北京大学时首页仍能打开可用校区', async ({ pa
 
   await visitHome(page, '/', jiangnan.code, jiangnan.name);
 });
+
+test('学校参数同步保留个人中心分区和其他参数', async ({ page }) => {
+  await mockDirectory(page);
+  await page.goto('/profile?ref=campus-check#campus');
+  await expect(page).toHaveURL((url) =>
+    url.pathname === '/profile'
+    && url.searchParams.get('school') === jiangnan.code
+    && url.searchParams.get('ref') === 'campus-check'
+    && url.hash === '#campus'
+  );
+});
+
+test('登录页保留返回帖子所需的校区参数', async ({ page }) => {
+  await mockDirectory(page);
+  const redirect = '/posts/42?school=jiangnan';
+  await page.route('**/api/v1/auth/login', (route) => route.fulfill({
+    json: {
+      access_token: 'school-login-test-token',
+      refresh_token: 'school-login-test-refresh',
+      user: { id: 2, nickname: '测试用户', school_id: jiangnan.id, role: 'user', onboarding_completed: true },
+    },
+  }));
+  await page.goto(`/login?redirect=${encodeURIComponent(redirect)}`);
+  await page.getByRole('button', { name: '密码登录' }).click();
+  await page.getByRole('textbox', { name: '手机号' }).fill('13900000002');
+  await page.getByRole('textbox', { name: '密码', exact: true }).fill('test-password');
+  await expect(page).toHaveURL((url) => url.searchParams.get('redirect') === redirect && !url.searchParams.has('school'));
+  await page.getByRole('button', { name: '登录', exact: true }).click();
+  await expect(page).toHaveURL((url) => url.pathname === '/posts/42' && url.searchParams.get('school') === jiangnan.code);
+  await expect(page.getByRole('link', { name: /个人中心/ })).toBeVisible();
+});

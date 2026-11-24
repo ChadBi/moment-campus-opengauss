@@ -1,5 +1,5 @@
 import React, { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { useAuthStore } from '../store/useAuthStore';
 import { useCampusStore } from '../store/useCampusStore';
@@ -14,6 +14,8 @@ import { Card } from '../components/ui/Card';
 import { Avatar } from '../components/ui/Avatar';
 import { Badge } from '../components/ui/Badge';
 import { Button } from '../components/ui/Button';
+import { EmptyState, ErrorState, LoadingState } from '../components/state';
+import { POST_STATUS_LABEL, PostStatusBadge } from '../components/PostStatusBadge';
 import { Loading } from '../components/ui/Loading';
 import { Toast } from '../components/ui/Toast';
 import { NotificationPreferencesCard } from '../components/NotificationPreferencesCard';
@@ -41,27 +43,8 @@ import {
   RefreshCw,
   Sparkles,
   Shield,
+  ChevronDown,
 } from 'lucide-react';
-
-// PUB-02: 状态中文名与 Badge 样式映射（6 态状态机）
-const STATUS_LABEL: Record<PostStatus, string> = {
-  draft: '草稿',
-  pending: '待审核',
-  published: '已发布',
-  expired: '已过期',
-  conflict: '冲突中',
-  archived: '已归档',
-};
-
-type BadgeVariant = 'default' | 'success' | 'warning' | 'danger' | 'info';
-const STATUS_BADGE_VARIANT: Record<PostStatus, BadgeVariant> = {
-  draft: 'default',
-  pending: 'warning',
-  published: 'success',
-  expired: 'info',
-  conflict: 'danger',
-  archived: 'default',
-};
 
 // PUB-02: 状态下一步动作提示
 const STATUS_HINT: Record<PostStatus, string> = {
@@ -85,14 +68,22 @@ const STATUS_TABS: Array<{ key: StatusFilter; label: string }> = [
   { key: 'archived', label: '已归档' },
 ];
 
+const PRIMARY_STATUS_TABS = STATUS_TABS.slice(0, 4);
+const OTHER_STATUS_TABS = STATUS_TABS.slice(4);
+const sectionAnchor = 'scroll-mt-32 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lake md:scroll-mt-20';
+const profileLink = 'rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lake focus-visible:ring-offset-2';
+
 const PAGE_SIZE = 10;
 const HISTORY_PAGE_SIZE = 10;
 
 const ProfilePage: React.FC = () => {
   const navigate = useNavigate();
+  const { hash } = useLocation();
+  const publicationsHeadingRef = useRef<HTMLHeadingElement>(null);
+  const postsRequestRef = useRef(0);
   const queryClient = useQueryClient();
   // PRF-01.1: 资料更新后同步刷新 useAuthStore（setUser）
-  const { isAuthenticated, logout, setUser } = useAuthStore();
+  const { isAuthenticated, logout, setUser, user } = useAuthStore();
   // PRF-01.3: 学校/角色/默认学校来自 useCampusStore（useSchoolSync 已加载）
   const {
     currentSchoolId,
@@ -113,6 +104,8 @@ const ProfilePage: React.FC = () => {
   const [activeStatus, setActiveStatus] = useState<StatusFilter>('all');
   const [postsPage, setPostsPage] = useState<PaginatedResponse<Post> | null>(null);
   const [postsLoading, setPostsLoading] = useState(false);
+  const [postsError, setPostsError] = useState(false);
+  const [postsRevision, setPostsRevision] = useState(0);
   const [currentPage, setCurrentPage] = useState(1);
   // PRF-01.2: 真实统计（来自 /users/me/stats，按当前学校过滤）
   const [stats, setStats] = useState<UserStats | null>(null);
@@ -153,19 +146,24 @@ const ProfilePage: React.FC = () => {
 
   // PRF-01.2: 拉取我的发布（按状态筛选 + 分页）
   const loadMyPosts = async (status: StatusFilter, page: number) => {
+    const request = ++postsRequestRef.current;
     setPostsLoading(true);
+    setPostsError(false);
     try {
       const data = await postsApi.getMyPosts(
         page,
         PAGE_SIZE,
         status === 'all' ? undefined : status
       );
-      setPostsPage(data);
+      if (request === postsRequestRef.current) setPostsPage(data);
     } catch (error) {
       logger.error('加载我的帖子失败:', error);
-      setToast({ message: '加载我的发布失败', type: 'error' });
+      if (request === postsRequestRef.current) {
+        setPostsPage(null);
+        setPostsError(true);
+      }
     } finally {
-      setPostsLoading(false);
+      if (request === postsRequestRef.current) setPostsLoading(false);
     }
   };
 
@@ -313,7 +311,7 @@ const ProfilePage: React.FC = () => {
     if (!isAuthenticated) return;
     // eslint-disable-next-line react-hooks/set-state-in-effect
     void loadMyPosts(activeStatus, currentPage);
-  }, [isAuthenticated, activeStatus, currentPage, currentSchoolId]);
+  }, [isAuthenticated, activeStatus, currentPage, currentSchoolId, postsRevision]);
 
   // PRF-01.3: 浏览历史分页变化时重新拉取
   useEffect(() => {
@@ -324,6 +322,9 @@ const ProfilePage: React.FC = () => {
 
   // PUB-02: 切换状态时重置到第 1 页
   const handleStatusChange = (status: StatusFilter) => {
+    if (status === activeStatus && currentPage === 1) return;
+    postsRequestRef.current += 1;
+    setPostsLoading(true);
     setActiveStatus(status);
     setCurrentPage(1);
   };
@@ -339,7 +340,7 @@ const ProfilePage: React.FC = () => {
     try {
       await postsApi.transitionPost(postId, 'pending');
       setToast({ message: '已提交审核，可在"待审核"标签查看进度', type: 'success' });
-      await loadMyPosts(activeStatus, currentPage);
+      setPostsRevision((revision) => revision + 1);
       await loadStats();
       await loadAuditNotices();
     } catch (error) {
@@ -357,7 +358,7 @@ const ProfilePage: React.FC = () => {
     try {
       await postsApi.deletePost(postId);
       setToast({ message: '草稿已删除', type: 'success' });
-      await loadMyPosts(activeStatus, currentPage);
+      setPostsRevision((revision) => revision + 1);
       await loadStats();
     } catch (error) {
       const e = error as { response?: { data?: { detail?: string } } };
@@ -424,7 +425,15 @@ const ProfilePage: React.FC = () => {
   const myPosts = useMemo(() => postsPage?.items ?? [], [postsPage]);
   const historyItems = useMemo(() => historyPage?.items ?? [], [historyPage]);
   const registrationSchool = isRegistrationSchool(userInfo, currentSchoolId);
-  const campusVerifiedForCurrentSchool = registrationSchool && Boolean(userInfo?.campus_verified);
+  const campusVerifiedForCurrentSchool = registrationSchool && Boolean(user?.campus_verified);
+
+  useEffect(() => {
+    if (loading || !userInfo || !hash) return;
+    const target = document.getElementById(hash.slice(1));
+    if (!target) return;
+    target.focus({ preventScroll: true });
+    target.scrollIntoView({ block: 'start' });
+  }, [hash, loading, userInfo]);
 
   if (!isAuthenticated) {
     return (
@@ -442,7 +451,7 @@ const ProfilePage: React.FC = () => {
           <Button
             variant="primary"
             icon={<LogIn size={16} />}
-            onClick={() => navigate('/login')}
+            onClick={() => navigate('/login?redirect=/profile')}
           >
             去登录
           </Button>
@@ -536,25 +545,20 @@ const ProfilePage: React.FC = () => {
 
   if (!userInfo) {
     return (
-      <div className="max-w-2xl mx-auto py-6 text-center text-ink-sub">
-        <p>用户信息加载失败</p>
+      <div className="mx-auto max-w-2xl py-6">
+        <ErrorState title="个人资料暂时无法加载" onRetry={() => void loadUserInfo()} />
       </div>
     );
   }
 
   // PRF-01.2: 真实统计来自后端（按当前学校过滤），未加载完成时显示 0
-  const publishedCount = stats?.published_count ?? 0;
-  const draftCount = stats?.draft_count ?? 0;
-  const pendingCount = stats?.pending_count ?? 0;
-  const confirmationCount = stats?.confirmation_count ?? 0;
-  const totalAll = stats?.total_count ?? 0;
+  const totalAll = stats?.total_count;
 
-  const statsCards = [
-    { label: '已发布', value: publishedCount, icon: <FileText size={16} />, color: 'text-lake' },
-    { label: '草稿', value: draftCount, icon: <Edit size={16} />, color: 'text-ink-sub' },
-    { label: '待审核', value: pendingCount, icon: <Clock size={16} />, color: 'text-sun' },
-    { label: '贡献验证', value: confirmationCount, icon: <CheckCircle size={16} />, color: 'text-grass' },
-  ];
+  const publicationStats = [
+    { status: 'published', value: stats?.published_count, icon: <FileText size={16} /> },
+    { status: 'draft', value: stats?.draft_count, icon: <Edit size={16} /> },
+    { status: 'pending', value: stats?.pending_count, icon: <Clock size={16} /> },
+  ] as const;
 
   // PUB-02: 状态分组标签页徽标计数使用真实统计
   const statusCountMap: Partial<Record<PostStatus, number>> = stats
@@ -627,6 +631,7 @@ const ProfilePage: React.FC = () => {
                   maxLength={32}
                   className="w-full mt-1 px-2 py-1 rounded-[10px] bg-white/20 text-white placeholder-white/50 border border-white/30 focus:bg-white/30 focus:outline-none font-display font-bold text-xl"
                   placeholder="昵称"
+                  aria-label="昵称"
                 />
               ) : (
                 <div className="flex items-center gap-1.5 mt-1">
@@ -643,6 +648,7 @@ const ProfilePage: React.FC = () => {
                   rows={2}
                   className="w-full mt-2 px-2 py-1 rounded-[10px] bg-white/20 text-white placeholder-white/50 border border-white/30 focus:bg-white/30 focus:outline-none text-sm resize-none"
                   placeholder="一句话介绍自己"
+                  aria-label="个人简介"
                 />
               ) : (
                 userInfo.bio && (
@@ -652,114 +658,42 @@ const ProfilePage: React.FC = () => {
             </div>
           </div>
         </div>
-        <div className="px-6 py-4 flex gap-2 bg-paper">
+        <div className="flex flex-wrap items-center gap-2 px-4 py-2 sm:px-6">
           {editing ? (
             <>
-              <Button
-                variant="primary"
-                size="sm"
-                onClick={handleSaveEdit}
-                disabled={saving}
-                icon={<CheckCircle size={14} />}
-              >
-                {saving ? '保存中...' : '保存'}
+              <Button variant="info" size="sm" className="min-h-11" onClick={handleSaveEdit} loading={saving} icon={<CheckCircle size={14} />}>
+                保存资料
               </Button>
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={handleCancelEdit}
-                icon={<X size={14} />}
-              >
+              <Button variant="text" size="sm" className="min-h-11" onClick={handleCancelEdit} disabled={saving} icon={<X size={14} />}>
                 取消
               </Button>
             </>
           ) : (
-            <>
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={handleStartEdit}
-                icon={<Edit size={14} />}
-              >
-                编辑资料
-              </Button>
-              <Button
-                variant="danger"
-                size="sm"
-                onClick={handleLogout}
-                icon={<LogOut size={14} />}
-              >
-                退出登录
-              </Button>
-            </>
+            <Button variant="text" size="sm" className="min-h-11 !px-2" onClick={handleStartEdit} icon={<Edit size={15} />}>
+              编辑资料
+            </Button>
+          )}
+        </div>
+        <div id="campus" tabIndex={-1} className={`flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t border-line px-4 py-2 sm:px-6 ${sectionAnchor}`}>
+          <div className="flex min-w-0 flex-wrap items-center gap-2 text-sm">
+            <SchoolIcon size={17} className="shrink-0 text-lake" aria-hidden="true" />
+            <span className="font-medium text-ink">{currentSchoolName || '未选择学校'}</span>
+            {campusVerifiedForCurrentSchool ? (
+              <Badge variant="success">已认证</Badge>
+            ) : registrationSchool ? (
+              <Link to="#verification" className={`inline-flex min-h-11 items-center px-1 text-xs font-medium text-lake hover:underline ${profileLink}`}>去认证</Link>
+            ) : (
+              <Badge variant="info">跨校浏览</Badge>
+            )}
+          </div>
+          <Button variant="secondary" size="sm" className="min-h-11 whitespace-nowrap" onClick={() => setSwitchSchoolModalOpen(true)} icon={<RefreshCw size={13} />}>
+            切换学校
+          </Button>
+          {!registrationSchool && (
+            <p className="w-full pb-1 text-xs text-ink-muted">切回注册学校后可恢复发布和互动权限。</p>
           )}
         </div>
       </Card>
-
-      {/* PRF-01.2: 真实统计（按当前学校过滤） */}
-      <div className="grid grid-cols-4 gap-2 mb-4">
-        {statsCards.map((stat) => (
-          <div
-            key={stat.label}
-            className="bg-paper rounded-[14px] border border-line/60 p-3 text-center shadow-sm"
-          >
-            <div className={`mx-auto w-7 h-7 rounded-[8px] bg-mist grid place-items-center mb-1.5 ${stat.color}`}>
-              {stat.icon}
-            </div>
-            <div className="font-data font-bold text-lg text-ink leading-none">
-              {statsLoading ? '-' : stat.value}
-            </div>
-            <div className="text-[10px] text-ink-muted mt-1">{stat.label}</div>
-          </div>
-        ))}
-      </div>
-
-      {/* UC-01: 当前学校 / 切换学校入口 */}
-      <div className="bg-paper rounded-[16px] border border-line/60 p-5 shadow-sm mb-4">
-        <div className="flex items-center justify-between mb-3">
-          <h2 className="font-display font-semibold text-ink flex items-center gap-2">
-            <SchoolIcon size={18} className="text-lake" />
-            我的学校
-          </h2>
-          {campusVerifiedForCurrentSchool ? (
-            <Badge variant="success">
-              <CheckCircle size={12} className="mr-0.5" />
-              已认证
-            </Badge>
-          ) : !registrationSchool ? (
-            <Badge variant="info">仅可浏览</Badge>
-          ) : (
-            <Badge variant="warning">未认证</Badge>
-          )}
-        </div>
-        <div className="flex items-center gap-3 p-3 rounded-[10px] border border-lake/40 bg-lake/[0.04]">
-          <div className="w-9 h-9 rounded-[10px] bg-lake/10 grid place-items-center flex-shrink-0">
-            <SchoolIcon size={17} className="text-lake" />
-          </div>
-          <div className="flex-1 min-w-0">
-            <div className="font-medium text-ink text-sm truncate">
-              {currentSchoolName || '未选择学校'}
-            </div>
-            <div className="text-[11px] text-ink-muted mt-0.5">
-              {currentSchoolName ? '当前绑定的学校' : '尚未绑定学校'}
-            </div>
-          </div>
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={() => setSwitchSchoolModalOpen(true)}
-            icon={<RefreshCw size={13} />}
-          >
-            切换学校
-          </Button>
-        </div>
-        <p className="mt-3 text-[11px] text-ink-muted">
-          注册学校可进行校园身份认证；切换到其他学校后仅支持浏览，切回注册学校即可恢复原认证状态
-        </p>
-      </div>
-
-      {/* B-01: 校园身份认证 */}
-      <CampusVerifyCard />
 
       {/* UC-01: 切换学校确认浮窗 */}
       <SwitchSchoolModal
@@ -768,252 +702,79 @@ const ProfilePage: React.FC = () => {
         onSwitched={() => { void handleSwitchSchoolDone(); }}
       />
 
-      {/* UX-01.5: 通知偏好 */}
-      <NotificationPreferencesCard />
+      <nav aria-label="个人中心分区" className="mb-4 flex flex-wrap gap-x-4 border-b border-line text-sm">
+        <Link to="#my-publications" className={`inline-flex min-h-11 items-center font-medium text-lake ${profileLink}`}>我的发布</Link>
+        <Link to="#my-activity" className={`inline-flex min-h-11 items-center text-ink-sub hover:text-lake ${profileLink}`}>我的活动</Link>
+        <Link to="#account-settings" className={`inline-flex min-h-11 items-center text-ink-sub hover:text-lake ${profileLink}`}>账户设置</Link>
+      </nav>
 
-      {/* REC-01.2: 推荐隐私偏好（个性化开关 + 清除画像历史） */}
-      <div className="bg-paper rounded-[16px] border border-line/60 p-5 shadow-sm mb-4">
-        <div className="flex items-center justify-between mb-3">
-          <h2 className="font-display font-semibold text-ink flex items-center gap-2">
-            <Sparkles size={18} className="text-lake" />
-            推荐隐私
-          </h2>
-          {recPref && (
-            <span className="text-xs text-ink-muted bg-mist px-2 py-0.5 rounded-[6px]">
-              {recPref.personalization_enabled ? '已开启个性化' : '已关闭个性化'}
-            </span>
-          )}
-        </div>
-
-        {recPrefLoading ? (
-          <div className="py-6">
-            <Loading text="加载中..." />
-          </div>
-        ) : (
-          <>
-            <div className="flex items-start gap-3 p-3 rounded-[10px] bg-mist/40 border border-line/60 mb-3">
-              <Shield size={16} className="text-lake flex-shrink-0 mt-0.5" />
-              <div className="flex-1 min-w-0">
-                <p className="text-sm text-ink font-medium">个性化推荐</p>
-                <p className="text-[11px] text-ink-muted mt-1 leading-relaxed">
-                  开启后，首页"为你推荐"将基于你的浏览与搜索偏好做确定性排序；
-                  关闭后将清除所有学校的浏览历史，并改用本校热门/最新/管理员推荐。
-                </p>
-              </div>
-              {/* 开关按钮 */}
-              <button
-                type="button"
-                role="switch"
-                aria-checked={recPref?.personalization_enabled ?? true}
-                disabled={recToggleLoading}
-                onClick={() =>
-                  handleTogglePersonalization(
-                    !(recPref?.personalization_enabled ?? true)
-                  )
-                }
-                className={`relative inline-flex h-6 w-11 flex-shrink-0 items-center rounded-full transition-colors duration-200 focus:outline-none disabled:opacity-60 ${
-                  recPref?.personalization_enabled
-                    ? 'bg-lake'
-                    : 'bg-ink-muted/40'
-                }`}
-              >
-                <span
-                  className={`inline-block h-5 w-5 transform rounded-full bg-white shadow transition-transform duration-200 ${
-                    recPref?.personalization_enabled
-                      ? 'translate-x-5'
-                      : 'translate-x-0.5'
-                  }`}
-                />
-              </button>
-            </div>
-
-            <div className="flex items-start gap-3 p-3 rounded-[10px] border border-line/60">
-              <Trash2 size={16} className="text-ink-sub flex-shrink-0 mt-0.5" />
-              <div className="flex-1 min-w-0">
-                <p className="text-sm text-ink font-medium">清除推荐画像历史</p>
-                <p className="text-[11px] text-ink-muted mt-1 leading-relaxed">
-                  清除当前学校的浏览历史与全部搜索历史，下次推荐改用冷启动。
-                  个性化开关不受影响。
-                </p>
-              </div>
-              <Button
-                variant="text"
-                size="sm"
-                disabled={recClearLoading}
-                onClick={handleClearRecHistory}
-                icon={<Trash2 size={12} />}
-              >
-                清除
-              </Button>
-            </div>
-          </>
-        )}
-      </div>
-
-      {/* PRF-01.3: 浏览历史（按当前学校过滤） */}
-      <div className="bg-paper rounded-[16px] border border-line/60 p-5 shadow-sm mb-4">
-        <div className="flex items-center justify-between mb-3">
-          <h2 className="font-display font-semibold text-ink flex items-center gap-2">
-            <Eye size={18} className="text-lake" />
-            浏览历史
-          </h2>
-          <div className="flex items-center gap-2">
-            <span className="text-xs text-ink-muted bg-mist px-2 py-0.5 rounded-[6px]">
-              {historyPage?.total ?? 0} 条
-            </span>
-            {historyItems.length > 0 && (
-              <Button
-                variant="text"
-                size="sm"
-                disabled={historyActionLoading}
-                onClick={handleClearHistory}
-                icon={<Trash2 size={12} />}
-              >
-                清除
-              </Button>
-            )}
-          </div>
-        </div>
-        {historyLoading ? (
-          <div className="py-8">
-            <Loading text="加载中..." />
-          </div>
-        ) : historyItems.length === 0 ? (
-          <div className="text-center py-8">
-            <div className="text-[36px] leading-none mb-2">👁</div>
-            <p className="text-ink-sub text-sm">暂无浏览历史</p>
-            <p className="text-ink-muted text-xs mt-1">浏览帖子详情后将在此显示</p>
-          </div>
-        ) : (
-          <>
-            <div className="space-y-0">
-              {historyItems.map((item, idx) => (
-                <div
-                  key={item.id}
-                  className={`py-2.5 -mx-2 px-2 rounded-[10px] hover:bg-paper-hover transition-colors ${
-                    idx > 0 ? 'border-t border-ink-divider/60' : ''
-                  }`}
-                >
-                  <div className="flex items-center justify-between gap-2 mb-0.5">
-                    <h3
-                      className="font-medium text-ink text-sm line-clamp-1 flex-1 min-w-0 cursor-pointer hover:text-lake"
-                      onClick={() => navigate(`/posts/${item.post_id}`)}
-                    >
-                      {item.title}
-                    </h3>
-                    <Badge variant={STATUS_BADGE_VARIANT[item.status as PostStatus] ?? 'default'}>
-                      {STATUS_LABEL[item.status as PostStatus] ?? item.status}
-                    </Badge>
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <span className="text-[11px] text-ink-muted flex items-center gap-1.5">
-                      <Clock size={11} />
-                      {formatHistoryDate(item.viewed_at)}
-                      {item.category_name && <span>· {item.category_name}</span>}
-                      {item.location_name && <span>· {item.location_name}</span>}
-                    </span>
-                    <Button
-                      variant="text"
-                      size="sm"
-                      disabled={historyActionLoading}
-                      onClick={() => handleDeleteHistoryItem(item.post_id)}
-                      icon={<X size={11} />}
-                    >
-                      删除
-                    </Button>
-                  </div>
-                </div>
-              ))}
-            </div>
-            {historyPage && historyPage.total_pages > 1 && (
-              <div className="mt-4 flex items-center justify-center gap-2">
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  disabled={historyCurrentPage <= 1 || historyLoading}
-                  onClick={() => setHistoryCurrentPage((p) => Math.max(1, p - 1))}
-                >
-                  上一页
-                </Button>
-                <span className="text-xs text-ink-muted">
-                  {historyCurrentPage} / {historyPage.total_pages}
-                </span>
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  disabled={!historyPage.has_more || historyLoading}
-                  onClick={() => setHistoryCurrentPage((p) => p + 1)}
-                >
-                  下一页
-                </Button>
-              </div>
-            )}
-          </>
-        )}
-      </div>
-
-      <div className="bg-paper rounded-[16px] border border-line/60 p-5 shadow-sm">
-        <div className="flex items-center justify-between mb-3">
-          <h2 className="font-display font-semibold text-ink flex items-center gap-2">
-            <FileText size={18} className="text-lake" />
+      <section className="mb-4 rounded-[16px] border border-line bg-paper p-4 sm:p-5" aria-labelledby="my-publications">
+        <div className="mb-3 flex items-center justify-between gap-2">
+          <h2 id="my-publications" ref={publicationsHeadingRef} tabIndex={-1}
+            className={`flex items-center gap-2 font-display text-lg font-bold text-lake ${sectionAnchor}`}>
+            <FileText size={18} aria-hidden="true" />
             我的发布
           </h2>
-          <span className="text-xs text-ink-muted bg-mist px-2 py-0.5 rounded-[6px]">{totalAll} 篇</span>
+          {totalAll !== undefined && <span className="rounded-md bg-mist px-2 py-0.5 text-xs text-ink-muted">{totalAll} 篇</span>}
+        </div>
+        <div className="mb-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+          {publicationStats.map(({ status, value, icon }) => (
+            <button type="button" key={status} onClick={() => {
+              handleStatusChange(status);
+              publicationsHeadingRef.current?.focus({ preventScroll: true });
+            }}
+              className={`flex min-h-12 items-center gap-2 rounded-[9px] bg-mist/70 px-2 text-left text-xs text-lake hover:bg-line sm:px-3 ${profileLink}`}>
+              {icon}
+              <span>{POST_STATUS_LABEL[status]}</span>
+              <span className="ml-auto font-data font-bold">{statsLoading ? '–' : value ?? '–'}</span>
+            </button>
+          ))}
+          <div className="flex min-h-12 items-center gap-2 rounded-[9px] bg-mist/70 px-2 text-xs text-ink-sub sm:px-3">
+            <CheckCircle size={16} className="text-grass" aria-hidden="true" />
+            <span>贡献验证</span>
+            <span className="ml-auto font-data font-bold">{statsLoading ? '–' : stats?.confirmation_count ?? '–'}</span>
+          </div>
         </div>
 
-        {/* PUB-02: 状态分组标签页 */}
-        <div className="flex gap-1 overflow-x-auto pb-2 mb-3 -mx-1 px-1 border-b border-line/60">
-          {STATUS_TABS.map((tab) => {
-            const count = tab.key === 'all' ? totalAll : (statusCountMap[tab.key] ?? 0);
-            const isActive = activeStatus === tab.key;
-            return (
-              <button
-                key={tab.key}
-                type="button"
-                onClick={() => handleStatusChange(tab.key)}
-                className={`flex items-center gap-1 px-3 py-1.5 rounded-[8px] text-xs font-medium whitespace-nowrap transition-colors ${
-                  isActive
-                    ? 'bg-lake text-white'
-                    : 'text-ink-sub hover:bg-paper-hover'
-                }`}
-              >
-                {tab.label}
-                {count > 0 && (
-                  <span
-                    className={`text-[10px] px-1 rounded-[4px] ${
-                      isActive ? 'bg-white/25' : 'bg-mist text-ink-muted'
-                    }`}
-                  >
-                    {count}
-                  </span>
-                )}
-              </button>
-            );
-          })}
+        <div className="mb-2 flex flex-wrap items-center gap-1 border-b border-line pb-2" role="group" aria-label="发布状态筛选">
+          {PRIMARY_STATUS_TABS.map(({ key, label }) => (
+            <button key={key} type="button" aria-pressed={activeStatus === key}
+              onClick={() => handleStatusChange(key)}
+              className={`min-h-11 whitespace-nowrap rounded-[8px] px-2.5 text-xs font-medium transition-colors sm:px-3 ${profileLink} ${
+                activeStatus === key ? 'bg-lake text-white' : 'text-ink-sub hover:bg-paper-hover'
+              }`}>
+              {label}
+            </button>
+          ))}
+          <label className="relative inline-flex min-h-11 items-center">
+            <span className="sr-only">更多发布状态</span>
+            <select
+              value={OTHER_STATUS_TABS.some(({ key }) => key === activeStatus) ? activeStatus : ''}
+              onChange={(event) => handleStatusChange(event.target.value as StatusFilter)}
+              className={`min-h-11 appearance-none rounded-[8px] border border-line bg-paper pl-2.5 pr-7 text-xs font-medium text-lake ${profileLink}`}
+            >
+              <option value="" disabled>更多状态</option>
+              {OTHER_STATUS_TABS.map(({ key, label }) => (
+                <option key={key} value={key}>{label}{key !== 'all' && statusCountMap[key] ? ` · ${statusCountMap[key]}` : ''}</option>
+              ))}
+            </select>
+            <ChevronDown size={13} className="pointer-events-none absolute right-2 text-lake" aria-hidden="true" />
+          </label>
         </div>
 
         <div className="space-y-0">
           {postsLoading ? (
-            <div className="py-10">
-              <Loading text="加载中..." />
-            </div>
+            <LoadingState title="正在加载我的发布" compact />
+          ) : postsError ? (
+            <ErrorState title="我的发布暂时无法加载" onRetry={() => void loadMyPosts(activeStatus, currentPage)} compact />
           ) : myPosts.length === 0 ? (
-            <div className="text-center py-10">
-              <div className="text-[40px] leading-none mb-3">📝</div>
-              <p className="text-ink-sub text-sm">
-                {activeStatus === 'all'
-                  ? '还没有发布过帖子'
-                  : `暂无「${STATUS_TABS.find((t) => t.key === activeStatus)?.label}」状态的帖子`}
-              </p>
-              <Button
-                variant="text"
-                size="sm"
-                className="mt-3"
-                onClick={() => navigate('/publish')}
-              >
-                去发布第一条
-              </Button>
-            </div>
+            <EmptyState
+              icon={<FileText size={21} />}
+              title={activeStatus === 'all' ? '还没有帖子' : `暂无${POST_STATUS_LABEL[activeStatus]}的帖子`}
+              compact
+              actionLabel={activeStatus === 'all' && registrationSchool ? '发布此刻' : undefined}
+              onAction={() => navigate('/publish')}
+            />
           ) : (
             myPosts.map((post, idx) => {
               const status = post.status as PostStatus;
@@ -1025,22 +786,13 @@ const ProfilePage: React.FC = () => {
                   className={`py-3 -mx-2 px-2 rounded-[10px] transition-colors ${idx > 0 ? 'border-t border-ink-divider/60' : ''}`}
                 >
                   <div className="flex items-center justify-between mb-1 gap-2">
-                    <h3
-                      className="font-medium text-ink text-sm line-clamp-1 flex-1 min-w-0 cursor-pointer hover:text-lake"
-                      onClick={() => {
-                        // 草稿/待审核对公众不可见，作者点标题进编辑或详情
-                        if (status === 'draft') {
-                          handleContinueEdit(post.id);
-                        } else {
-                          navigate(`/posts/${post.id}`);
-                        }
-                      }}
-                    >
-                      {post.title}
+                    <h3 className="min-w-0 flex-1 text-sm font-semibold text-ink">
+                      <Link className={`line-clamp-2 break-words hover:text-lake hover:underline ${profileLink}`}
+                        to={status === 'draft' && registrationSchool ? `/publish?edit=${post.id}` : `/posts/${post.id}`}>
+                        {post.title}
+                      </Link>
                     </h3>
-                    <Badge variant={STATUS_BADGE_VARIANT[status] ?? 'default'}>
-                      {STATUS_LABEL[status] ?? post.status}
-                    </Badge>
+                    <PostStatusBadge status={post.status} />
                   </div>
                   <p className="text-ink-sub text-xs line-clamp-2">{post.content}</p>
 
@@ -1048,22 +800,23 @@ const ProfilePage: React.FC = () => {
                   {rejectReason && (
                     <div className="mt-2 flex items-start gap-1.5 text-[11px] text-danger bg-danger/5 border border-danger/15 rounded-[8px] px-2 py-1.5">
                       <AlertCircle size={12} className="flex-shrink-0 mt-[1px]" />
-                      <span className="line-clamp-2">审核未通过：{rejectReason}</span>
+                      <span className="min-w-0 break-words">审核未通过：{rejectReason}</span>
                     </div>
                   )}
 
                   {/* PUB-02: 状态提示与下一步动作 */}
-                  <div className="mt-2 flex items-center justify-between gap-2">
+                  <div className="mt-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
                     <span className="text-[11px] text-ink-muted flex items-center gap-1">
                       <Clock size={11} />
                       {STATUS_HINT[status]}
                     </span>
-                    <div className="flex items-center gap-1.5 flex-shrink-0">
+                    <div className="flex flex-wrap items-center gap-1.5">
                       {registrationSchool && status === 'draft' && (
                         <>
                           <Button
                             variant="secondary"
                             size="sm"
+                            className="min-h-11 whitespace-nowrap"
                             disabled={isActioning}
                             onClick={() => handleContinueEdit(post.id)}
                             icon={<Edit size={12} />}
@@ -1073,6 +826,7 @@ const ProfilePage: React.FC = () => {
                           <Button
                             variant="primary"
                             size="sm"
+                            className="min-h-11 whitespace-nowrap"
                             disabled={isActioning}
                             onClick={() => handleSubmitReview(post.id)}
                             icon={<Send size={12} />}
@@ -1082,6 +836,7 @@ const ProfilePage: React.FC = () => {
                           <Button
                             variant="text"
                             size="sm"
+                            className="min-h-11 whitespace-nowrap"
                             disabled={isActioning}
                             onClick={() => handleDeleteDraft(post.id, post.title)}
                             icon={<Trash2 size={12} />}
@@ -1089,9 +844,6 @@ const ProfilePage: React.FC = () => {
                             删除
                           </Button>
                         </>
-                      )}
-                      {status === 'pending' && (
-                        <span className="text-[11px] text-sun">审核中…</span>
                       )}
                     </div>
                   </div>
@@ -1125,10 +877,207 @@ const ProfilePage: React.FC = () => {
             </Button>
           </div>
         )}
-      </div>
+      </section>
 
-      {/* 账号安全 —— 放在最底部，位置更靠下更隐蔽 */}
-      <AccountSecurityCard />
+      {registrationSchool && (
+        <section id="verification" tabIndex={-1} aria-label="学校认证" className={sectionAnchor}>
+          <CampusVerifyCard />
+        </section>
+      )}
+
+      <section aria-labelledby="my-activity" className="mb-5">
+        <h2 id="my-activity" tabIndex={-1} className={`mb-2 font-display text-lg font-bold text-lake ${sectionAnchor}`}>我的活动</h2>
+        {/* PRF-01.3: 浏览历史（按当前学校过滤） */}
+        <div className="bg-paper rounded-[16px] border border-line/60 p-5 shadow-sm mb-4">
+          <div className="flex items-center justify-between mb-3">
+            <h2 className="font-display font-semibold text-ink flex items-center gap-2">
+              <Eye size={18} className="text-lake" />
+              浏览历史
+            </h2>
+            <div className="flex items-center gap-2">
+              <span className="text-xs text-ink-muted bg-mist px-2 py-0.5 rounded-[6px]">
+                {historyPage?.total ?? 0} 条
+              </span>
+              {historyItems.length > 0 && (
+                <Button
+                  variant="text"
+                  size="sm"
+                  disabled={historyActionLoading}
+                  onClick={handleClearHistory}
+                  icon={<Trash2 size={12} />}
+                >
+                  清除
+                </Button>
+              )}
+            </div>
+          </div>
+          {historyLoading ? (
+            <div className="py-8">
+              <Loading text="加载中..." />
+            </div>
+          ) : historyItems.length === 0 ? (
+            <div className="text-center py-8">
+              <div className="text-[36px] leading-none mb-2">👁</div>
+              <p className="text-ink-sub text-sm">暂无浏览历史</p>
+              <p className="text-ink-muted text-xs mt-1">浏览帖子详情后将在此显示</p>
+            </div>
+          ) : (
+            <>
+              <div className="space-y-0">
+                {historyItems.map((item, idx) => (
+                  <div
+                    key={item.id}
+                    className={`py-2.5 -mx-2 px-2 rounded-[10px] hover:bg-paper-hover transition-colors ${
+                      idx > 0 ? 'border-t border-ink-divider/60' : ''
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2 mb-0.5">
+                      <h3 className="min-w-0 flex-1 text-sm font-medium text-ink">
+                        <Link to={`/posts/${item.post_id}`} className={`line-clamp-2 break-words hover:text-lake hover:underline ${profileLink}`}>
+                          {item.title}
+                        </Link>
+                      </h3>
+                      <PostStatusBadge status={item.status} />
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <span className="text-[11px] text-ink-muted flex items-center gap-1.5">
+                        <Clock size={11} />
+                        {formatHistoryDate(item.viewed_at)}
+                        {item.category_name && <span>· {item.category_name}</span>}
+                        {item.location_name && <span>· {item.location_name}</span>}
+                      </span>
+                      <Button
+                        variant="text"
+                        size="sm"
+                        disabled={historyActionLoading}
+                        onClick={() => handleDeleteHistoryItem(item.post_id)}
+                        icon={<X size={11} />}
+                      >
+                        删除
+                      </Button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+              {historyPage && historyPage.total_pages > 1 && (
+                <div className="mt-4 flex items-center justify-center gap-2">
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    disabled={historyCurrentPage <= 1 || historyLoading}
+                    onClick={() => setHistoryCurrentPage((p) => Math.max(1, p - 1))}
+                  >
+                    上一页
+                  </Button>
+                  <span className="text-xs text-ink-muted">
+                    {historyCurrentPage} / {historyPage.total_pages}
+                  </span>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    disabled={!historyPage.has_more || historyLoading}
+                    onClick={() => setHistoryCurrentPage((p) => p + 1)}
+                  >
+                    下一页
+                  </Button>
+                </div>
+              )}
+            </>
+          )}
+        </div>
+      </section>
+
+      <section aria-labelledby="account-settings">
+        <h2 id="account-settings" tabIndex={-1} className={`mb-2 font-display text-lg font-bold text-lake ${sectionAnchor}`}>账户设置</h2>
+        {/* UX-01.5: 通知偏好 */}
+        <NotificationPreferencesCard />
+
+        {/* REC-01.2: 推荐隐私偏好（个性化开关 + 清除画像历史） */}
+        <div className="bg-paper rounded-[16px] border border-line/60 p-5 shadow-sm mb-4">
+          <div className="flex items-center justify-between mb-3">
+            <h2 className="font-display font-semibold text-ink flex items-center gap-2">
+              <Sparkles size={18} className="text-lake" />
+              推荐隐私
+            </h2>
+            {recPref && (
+              <span className="text-xs text-ink-muted bg-mist px-2 py-0.5 rounded-[6px]">
+                {recPref.personalization_enabled ? '已开启个性化' : '已关闭个性化'}
+              </span>
+            )}
+          </div>
+
+          {recPrefLoading ? (
+            <div className="py-6">
+              <Loading text="加载中..." />
+            </div>
+          ) : (
+            <>
+              <div className="flex items-start gap-3 p-3 rounded-[10px] bg-mist/40 border border-line/60 mb-3">
+                <Shield size={16} className="text-lake flex-shrink-0 mt-0.5" />
+                <div className="flex-1 min-w-0">
+                  <p className="text-sm text-ink font-medium">个性化推荐</p>
+                  <p className="text-[11px] text-ink-muted mt-1 leading-relaxed">
+                    开启后，首页"为你推荐"将基于你的浏览与搜索偏好做确定性排序；
+                    关闭后将清除所有学校的浏览历史，并改用本校热门/最新/管理员推荐。
+                  </p>
+                </div>
+                {/* 开关按钮 */}
+                <button
+                  type="button"
+                  role="switch"
+                  aria-label="个性化推荐"
+                  aria-checked={recPref?.personalization_enabled ?? true}
+                  disabled={recToggleLoading}
+                  onClick={() =>
+                    handleTogglePersonalization(
+                      !(recPref?.personalization_enabled ?? true)
+                    )
+                  }
+                  className={`relative inline-flex h-6 w-11 flex-shrink-0 items-center rounded-full transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lake focus-visible:ring-offset-2 disabled:opacity-60 ${
+                    recPref?.personalization_enabled
+                      ? 'bg-lake'
+                      : 'bg-ink-muted/40'
+                  }`}
+                >
+                  <span
+                    className={`inline-block h-5 w-5 transform rounded-full bg-white shadow transition-transform duration-200 ${
+                      recPref?.personalization_enabled
+                        ? 'translate-x-5'
+                        : 'translate-x-0.5'
+                    }`}
+                  />
+                </button>
+              </div>
+
+              <div className="flex items-start gap-3 p-3 rounded-[10px] border border-line/60">
+                <Trash2 size={16} className="text-ink-sub flex-shrink-0 mt-0.5" />
+                <div className="flex-1 min-w-0">
+                  <p className="text-sm text-ink font-medium">清除推荐画像历史</p>
+                  <p className="text-[11px] text-ink-muted mt-1 leading-relaxed">
+                    清除当前学校的浏览历史与全部搜索历史，下次推荐改用冷启动。
+                    个性化开关不受影响。
+                  </p>
+                </div>
+                <Button
+                  variant="text"
+                  size="sm"
+                  disabled={recClearLoading}
+                  onClick={handleClearRecHistory}
+                  icon={<Trash2 size={12} />}
+                >
+                  清除
+                </Button>
+              </div>
+            </>
+          )}
+        </div>
+        <AccountSecurityCard />
+        <div className="mt-3 flex justify-end rounded-[12px] border border-line bg-paper px-3 py-1">
+          <Button type="button" variant="text" size="sm" className="min-h-11" onClick={handleLogout} icon={<LogOut size={15} />}>
+            退出登录
+          </Button>
+        </div>
+      </section>
 
       {toast && (
         <Toast
