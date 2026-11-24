@@ -1,10 +1,11 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronDown, School as SchoolIcon, Check, Star } from 'lucide-react';
 import { useCampusStore } from '../../store/useCampusStore';
 import { useAuthStore } from '../../store/useAuthStore';
 import { useSwitchSchool } from '../../hooks/useSchoolSync';
 import { schoolsApi } from '../../services/schools';
 import { SwitchSchoolModal } from '../SwitchSchoolModal';
+import { sortSchoolsByCode } from '../../utils/schoolDirectory';
 
 /**
  * TEN-03.3: 页头学校切换组件
@@ -33,6 +34,7 @@ export const SchoolSwitcher: React.FC = () => {
     setMemberships,
     setSchools,
   } = useCampusStore();
+  const directory = useMemo(() => sortSchoolsByCode(schools), [schools]);
   const { isAuthenticated, user } = useAuthStore();
   const switchSchool = useSwitchSchool();
   const [open, setOpen] = useState(false);
@@ -60,19 +62,20 @@ export const SchoolSwitcher: React.FC = () => {
 
   useEffect(() => {
     if (open) {
-      const idx = schools.findIndex((s) => s.id === currentSchoolId);
-      requestAnimationFrame(() => {
+      const idx = directory.findIndex((s) => s.id === currentSchoolId);
+      const frame = requestAnimationFrame(() => {
         optionRefs.current[Math.max(0, idx)]?.focus();
       });
+      return () => cancelAnimationFrame(frame);
     }
-  }, [open, schools, currentSchoolId]);
+  }, [open, directory, currentSchoolId]);
 
   const openDropdown = () => {
     // 兜底：如果学校列表为空或只有1所，主动拉取
     if (schools.length < 2) {
       schoolsApi.listSchools().then((list) => setSchools(list)).catch(() => undefined);
     }
-    const idx = schools.findIndex((s) => s.id === currentSchoolId);
+    const idx = directory.findIndex((s) => s.id === currentSchoolId);
     setActiveIndex(idx >= 0 ? idx : 0);
     setOpen(true);
   };
@@ -90,7 +93,7 @@ export const SchoolSwitcher: React.FC = () => {
       case 'ArrowDown':
         e.preventDefault();
         setActiveIndex((prev) => {
-          const next = Math.min(prev + 1, schools.length - 1);
+          const next = Math.min(prev + 1, directory.length - 1);
           requestAnimationFrame(() => optionRefs.current[next]?.focus());
           return next;
         });
@@ -110,7 +113,7 @@ export const SchoolSwitcher: React.FC = () => {
         break;
       case 'End': {
         e.preventDefault();
-        const last = schools.length - 1;
+        const last = directory.length - 1;
         setActiveIndex(last);
         requestAnimationFrame(() => optionRefs.current[last]?.focus());
         break;
@@ -228,7 +231,7 @@ export const SchoolSwitcher: React.FC = () => {
             {loadingSchools ? '加载学校列表…' : '切换学校（按方向键选择，回车确认，Esc 关闭）'}
           </div>
           <ul className="max-h-[min(20rem,calc(100dvh-12rem))] overflow-y-auto overscroll-contain py-1">
-            {schools.map((s, idx) => {
+            {directory.map((s, idx) => {
               const isCurrent = s.id === currentSchoolId;
               const membership = memberships.find((m) => m.school_id === s.id);
               const isJoined = membership?.status === 'active';
@@ -241,6 +244,7 @@ export const SchoolSwitcher: React.FC = () => {
                     role="option"
                     aria-selected={isCurrent}
                     tabIndex={idx === activeIndex ? 0 : -1}
+                    onFocus={() => setActiveIndex(idx)}
                     onClick={() => handleSelect(s.code)}
                     onKeyDown={handleKeyDown}
                     className={`w-full min-h-11 text-left px-3 py-2 flex items-center gap-2 hover:bg-paper-hover focus:bg-paper-hover focus:outline-none transition-colors ${

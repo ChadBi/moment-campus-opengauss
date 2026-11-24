@@ -1,0 +1,436 @@
+{
+  "pku": {
+    "campus": "燕园校区",
+    "guide": "https://www.pku.edu.cn/visit.html",
+    "locations": [
+      {
+        "name": "博雅塔",
+        "category": "scenery",
+        "latitude": 39.9939166,
+        "longitude": 116.3118805,
+        "osm": "https://www.openstreetmap.org/way/240825562"
+      },
+      {
+        "name": "静园",
+        "category": "scenery",
+        "latitude": 39.9916824,
+        "longitude": 116.3081673,
+        "osm": "https://www.openstreetmap.org/way/226703004"
+      },
+      {
+        "name": "百周年纪念讲堂",
+        "category": "public_space",
+        "latitude": 39.989934,
+        "longitude": 116.3105862,
+        "osm": "https://www.openstreetmap.org/way/188711087"
+      },
+      {
+        "name": "燕南食堂",
+        "category": "dining",
+        "latitude": 39.9904907,
+        "longitude": 116.3102127,
+        "osm": "https://www.openstreetmap.org/way/446944417"
+      },
+      {
+        "name": "第一体育馆",
+        "category": "sports",
+        "latitude": 39.9952453,
+        "longitude": 116.311549,
+        "osm": "https://www.openstreetmap.org/way/240832226"
+      },
+      {
+        "name": "新太阳学生中心（16楼-18楼）",
+        "category": "services",
+        "latitude": 39.9888927,
+        "longitude": 116.3108821,
+        "osm": "https://www.openstreetmap.org/way/445016209"
+      },
+      {
+        "name": "第二教学楼（李兆基楼）",
+        "category": "study",
+        "latitude": 39.9894664,
+        "longitude": 116.313518,
+        "osm": "https://www.openstreetmap.org/way/240825557"
+      },
+      {
+        "name": "校史馆",
+        "category": "public_space",
+        "latitude": 39.993251,
+        "longitude": 116.3061605,
+        "osm": "https://www.openstreetmap.org/way/226704254"
+      }
+    ]
+  },
+  "scu": {
+    "campus": "望江校区",
+    "guide": "https://hqbzb.scu.edu.cn/info/1020/6943.htm",
+    "locations": [
+      {
+        "name": "工学图书馆",
+        "category": "study",
+        "latitude": 30.6316927,
+        "longitude": 104.0795984,
+        "osm": "https://www.openstreetmap.org/way/438490794"
+      },
+      {
+        "name": "基础教学楼 A 座",
+        "category": "study",
+        "latitude": 30.6325097,
+        "longitude": 104.081615,
+        "osm": "https://www.openstreetmap.org/way/710790263"
+      },
+      {
+        "name": "东一教学楼",
+        "category": "study",
+        "latitude": 30.6315186,
+        "longitude": 104.0887941,
+        "osm": "https://www.openstreetmap.org/way/711177613"
+      },
+      {
+        "name": "东区一食堂",
+        "category": "dining",
+        "latitude": 30.6329194,
+        "longitude": 104.0849718,
+        "osm": "https://www.openstreetmap.org/way/710790274"
+      },
+      {
+        "name": "北苑食堂",
+        "category": "dining",
+        "latitude": 30.6346867,
+        "longitude": 104.0834855,
+        "osm": "https://www.openstreetmap.org/way/707966148"
+      },
+      {
+        "name": "文华活动中心",
+        "category": "public_space",
+        "latitude": 30.6330564,
+        "longitude": 104.0840586,
+        "osm": "https://www.openstreetmap.org/way/707966155"
+      },
+      {
+        "name": "校史馆",
+        "category": "public_space",
+        "latitude": 30.6331057,
+        "longitude": 104.0895318,
+        "osm": "https://www.openstreetmap.org/way/515873230"
+      },
+      {
+        "name": "明德楼",
+        "category": "services",
+        "latitude": 30.6323833,
+        "longitude": 104.0786134,
+        "osm": "https://www.openstreetmap.org/way/515873227"
+      }
+    ]
+  },
+  "sysu": {
+    "campus": "广州校区南校园",
+    "guide": "https://www.sysu.edu.cn/xxg/zdxq.htm",
+    "locations": [
+      {
+        "name": "马丁堂",
+        "category": "public_space",
+        "latitude": 23.0971719,
+        "longitude": 113.2990063,
+        "osm": "https://www.openstreetmap.org/way/300957332"
+      },
+      {
+        "name": "惺亭",
+        "category": "scenery",
+        "latitude": 23.097657,
+        "longitude": 113.298526,
+        "osm": "https://www.openstreetmap.org/node/3053884416"
+      },
+      {
+        "name": "怀士堂",
+        "category": "public_space",
+        "latitude": 23.0955997,
+        "longitude": 113.2981112,
+        "osm": "https://www.openstreetmap.org/way/301319540"
+      },
+      {
+        "name": "第二教学楼",
+        "category": "study",
+        "latitude": 23.0981942,
+        "longitude": 113.2992119,
+        "osm": "https://www.openstreetmap.org/way/301102120"
+      },
+      {
+        "name": "英东体育馆",
+        "category": "sports",
+        "latitude": 23.0962983,
+        "longitude": 113.3009882,
+        "osm": "https://www.openstreetmap.org/way/262345161"
+      },
+      {
+        "name": "伍舜德图书馆",
+        "category": "study",
+        "latitude": 23.1002988,
+        "longitude": 113.2985586,
+        "osm": "https://www.openstreetmap.org/way/300957338"
+      },
+      {
+        "name": "康乐园餐厅",
+        "category": "dining",
+        "latitude": 23.0934088,
+        "longitude": 113.2936312,
+        "osm": "https://www.openstreetmap.org/way/301470851"
+      },
+      {
+        "name": "孙中山铜像",
+        "category": "scenery",
+        "latitude": 23.0969209,
+        "longitude": 113.2983842,
+        "osm": "https://www.openstreetmap.org/node/5472095124"
+      }
+    ]
+  },
+  "tju": {
+    "campus": "北洋园校区",
+    "guide": "https://fw.tju.edu.cn/Beiyang.html",
+    "locations": [
+      {
+        "name": "棠园餐厅（第三学生食堂）",
+        "category": "dining",
+        "latitude": 38.9985293,
+        "longitude": 117.3125181,
+        "osm": "https://www.openstreetmap.org/way/528910355"
+      },
+      {
+        "name": "兰园餐厅（第二学生食堂）",
+        "category": "dining",
+        "latitude": 38.9983839,
+        "longitude": 117.3176451,
+        "osm": "https://www.openstreetmap.org/way/528910364"
+      },
+      {
+        "name": "梅园餐厅（第一学生食堂）",
+        "category": "dining",
+        "latitude": 39.0015301,
+        "longitude": 117.3155945,
+        "osm": "https://www.openstreetmap.org/way/528934968"
+      },
+      {
+        "name": "大通学生中心",
+        "category": "public_space",
+        "latitude": 38.9976926,
+        "longitude": 117.310548,
+        "osm": "https://www.openstreetmap.org/way/528910348"
+      },
+      {
+        "name": "46公共教学楼",
+        "category": "study",
+        "latitude": 38.9977342,
+        "longitude": 117.3161143,
+        "osm": "https://www.openstreetmap.org/way/528910363"
+      },
+      {
+        "name": "宣怀广场",
+        "category": "public_space",
+        "latitude": 38.9974075,
+        "longitude": 117.3216174,
+        "osm": "https://www.openstreetmap.org/way/528927160"
+      },
+      {
+        "name": "北洋园体育馆",
+        "category": "sports",
+        "latitude": 39.0027027,
+        "longitude": 117.3200711,
+        "osm": "https://www.openstreetmap.org/way/528929257"
+      },
+      {
+        "name": "北洋园校医院",
+        "category": "services",
+        "latitude": 39.0035765,
+        "longitude": 117.3211858,
+        "osm": "https://www.openstreetmap.org/way/1061290298"
+      }
+    ]
+  },
+  "whu": {
+    "campus": "珞珈山校区",
+    "guide": "https://news.whu.edu.cn/info/1521/435847.htm",
+    "locations": [
+      {
+        "name": "梅园食堂",
+        "category": "dining",
+        "latitude": 30.5356049,
+        "longitude": 114.3646088,
+        "osm": "https://www.openstreetmap.org/way/103751587"
+      },
+      {
+        "name": "九一二操场",
+        "category": "sports",
+        "latitude": 30.5386924,
+        "longitude": 114.3662897,
+        "osm": "https://www.openstreetmap.org/way/1382740445"
+      },
+      {
+        "name": "宋卿体育馆",
+        "category": "sports",
+        "latitude": 30.5382442,
+        "longitude": 114.3617158,
+        "osm": "https://www.openstreetmap.org/way/103753734"
+      },
+      {
+        "name": "老图书馆",
+        "category": "study",
+        "latitude": 30.5401963,
+        "longitude": 114.3636565,
+        "osm": "https://www.openstreetmap.org/way/103753737"
+      },
+      {
+        "name": "樱花大道",
+        "category": "scenery",
+        "latitude": 30.5397232,
+        "longitude": 114.3669913,
+        "osm": "https://www.openstreetmap.org/node/13265776399"
+      },
+      {
+        "name": "文理学部第一教学楼",
+        "category": "study",
+        "latitude": 30.5371995,
+        "longitude": 114.3653901,
+        "osm": "https://www.openstreetmap.org/way/103752729"
+      },
+      {
+        "name": "桂园食堂",
+        "category": "dining",
+        "latitude": 30.5383163,
+        "longitude": 114.3591379,
+        "osm": "https://www.openstreetmap.org/way/103948549"
+      },
+      {
+        "name": "自强超市",
+        "category": "services",
+        "latitude": 30.5354404,
+        "longitude": 114.3643325,
+        "osm": "https://www.openstreetmap.org/node/13266138065"
+      }
+    ]
+  },
+  "xjtu": {
+    "campus": "兴庆校区",
+    "guide": "https://wmw.xjtu.edu.cn/wh/dbcg1/3.htm",
+    "locations": [
+      {
+        "name": "四大发明广场",
+        "category": "public_space",
+        "latitude": 34.2460868,
+        "longitude": 108.9837576,
+        "osm": "https://www.openstreetmap.org/way/263634977"
+      },
+      {
+        "name": "思源活动中心",
+        "category": "public_space",
+        "latitude": 34.2427851,
+        "longitude": 108.983762,
+        "osm": "https://www.openstreetmap.org/way/263624056"
+      },
+      {
+        "name": "逸夫科学馆",
+        "category": "study",
+        "latitude": 34.2462075,
+        "longitude": 108.9849535,
+        "osm": "https://www.openstreetmap.org/way/263632364"
+      },
+      {
+        "name": "东田径场",
+        "category": "sports",
+        "latitude": 34.2464019,
+        "longitude": 108.9862124,
+        "osm": "https://www.openstreetmap.org/way/263633888"
+      },
+      {
+        "name": "康桥苑餐厅",
+        "category": "dining",
+        "latitude": 34.2449717,
+        "longitude": 108.9858159,
+        "osm": "https://www.openstreetmap.org/way/263625679"
+      },
+      {
+        "name": "梧桐苑",
+        "category": "dining",
+        "latitude": 34.2448685,
+        "longitude": 108.981359,
+        "osm": "https://www.openstreetmap.org/way/264106085"
+      },
+      {
+        "name": "东花园",
+        "category": "scenery",
+        "latitude": 34.2486204,
+        "longitude": 108.9849471,
+        "osm": "https://www.openstreetmap.org/way/263634516"
+      },
+      {
+        "name": "西迁博物馆",
+        "category": "public_space",
+        "latitude": 34.2422515,
+        "longitude": 108.9845656,
+        "osm": "https://www.openstreetmap.org/way/1167525875"
+      }
+    ]
+  },
+  "xmu": {
+    "campus": "思明校区",
+    "guide": "https://admissions.xmu.edu.cn/cn/Help/xydt.htm",
+    "locations": [
+      {
+        "name": "芙蓉餐厅",
+        "category": "dining",
+        "latitude": 24.4355078,
+        "longitude": 118.1022919,
+        "osm": "https://www.openstreetmap.org/node/3051160184"
+      },
+      {
+        "name": "学生活动中心（自钦楼）",
+        "category": "public_space",
+        "latitude": 24.4357266,
+        "longitude": 118.100136,
+        "osm": "https://www.openstreetmap.org/way/154987228"
+      },
+      {
+        "name": "三家村学生广场",
+        "category": "public_space",
+        "latitude": 24.4352536,
+        "longitude": 118.1001052,
+        "osm": "https://www.openstreetmap.org/node/3196515465"
+      },
+      {
+        "name": "建南大会堂",
+        "category": "public_space",
+        "latitude": 24.4344141,
+        "longitude": 118.0978487,
+        "osm": "https://www.openstreetmap.org/way/560033573"
+      },
+      {
+        "name": "上弦场",
+        "category": "sports",
+        "latitude": 24.4335076,
+        "longitude": 118.0977288,
+        "osm": "https://www.openstreetmap.org/node/3196515461"
+      },
+      {
+        "name": "厦门大学图书馆",
+        "category": "study",
+        "latitude": 24.4386682,
+        "longitude": 118.0967134,
+        "osm": "https://www.openstreetmap.org/way/409154036"
+      },
+      {
+        "name": "群贤楼群",
+        "category": "scenery",
+        "latitude": 24.4366766,
+        "longitude": 118.0953806,
+        "osm": "https://www.openstreetmap.org/way/156122784"
+      },
+      {
+        "name": "明培体育馆",
+        "category": "sports",
+        "latitude": 24.4364589,
+        "longitude": 118.0937379,
+        "osm": "https://www.openstreetmap.org/way/151338227"
+      }
+    ]
+  }
+}

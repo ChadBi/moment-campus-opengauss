@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { ArrowRight, Check, School as SchoolIcon, Search } from 'lucide-react';
 import { Modal } from './ui/Modal';
@@ -10,6 +10,7 @@ import { schoolsApi } from '../services/schools';
 import { useUIStore } from '../store/useUIStore';
 import { canWriteInCurrentSchool, getRegistrationSchoolId } from '../utils/campus-permission';
 import { logger } from '../utils/logger';
+import { sortSchoolsByCode } from '../utils/schoolDirectory';
 
 interface SwitchSchoolModalProps {
   isOpen: boolean;
@@ -44,8 +45,9 @@ export function SwitchSchoolModal({ isOpen, onClose, initialSchoolCode }: Switch
   const isReturning = pendingSchool?.id === registrationSchoolId;
   const isPlatformAdmin = user?.role === 'super_admin';
   const canWriteAtTarget = pendingSchool && canWriteInCurrentSchool(user, pendingSchool.id);
+  const directory = useMemo(() => sortSchoolsByCode(schools), [schools]);
   const term = keyword.trim().toLowerCase();
-  const filtered = schools.filter((school) =>
+  const filtered = directory.filter((school) =>
     school.name.toLowerCase().includes(term) || school.code.toLowerCase().includes(term),
   );
 

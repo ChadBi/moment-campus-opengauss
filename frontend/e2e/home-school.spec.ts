@@ -77,6 +77,21 @@ test('学校参数同步保留个人中心分区和其他参数', async ({ page 
   );
 });
 
+test('切换学校按代码排序且 Home、End 和回车沿用显示顺序', async ({ page }) => {
+  await mockDirectory(page, [tju, pku, jiangnan]);
+  await visitHome(page, '/', pku.code, pku.name);
+  await page.getByRole('button', { name: /当前学校：北京大学/ }).click();
+  const options = page.getByRole('listbox').getByRole('option');
+  await expect(options).toHaveText([/江南大学.*jiangnan/s, /北京大学.*pku/s, /天津大学.*tju/s]);
+  await expect(options.nth(1)).toBeFocused();
+  await page.keyboard.press('End');
+  await expect(options.nth(2)).toBeFocused();
+  await page.keyboard.press('Home');
+  await expect(options.first()).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL((url) => url.searchParams.get('school') === 'jiangnan');
+});
+
 test('游客的个人中心链接保留原学校与账户分区', async ({ page }) => {
   await mockDirectory(page);
   const target = '/profile?school=pku#account-settings';

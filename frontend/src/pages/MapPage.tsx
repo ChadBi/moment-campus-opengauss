@@ -294,7 +294,7 @@ const MapPage: React.FC = () => {
                 'https://webrd04.is.autonavi.com/appmaptile?lang=zh_cn&size=1&scale=1&style=8&x={x}&y={y}&z={z}',
               ],
               tileSize: 256,
-              attribution: '&copy; 高德地图 (AMap)',
+              attribution: '&copy; 高德地图 (AMap) | 地点坐标 &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>',
             },
           },
           layers: [
