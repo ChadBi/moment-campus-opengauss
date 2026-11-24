@@ -47,7 +47,7 @@ const TopicListPage: React.FC = () => {
   };
 
   return (
-    <div className="max-w-2xl mx-auto py-4">
+    <div className="py-4">
       {/* 页面标题 */}
       <header className="mb-6 px-1">
         <div className="flex items-center gap-2 mb-1">

@@ -46,6 +46,8 @@
 html {
   font-size: 16px;
   scroll-behavior: smooth;
+  /* Keep the layout width when a page or dialog changes document scrolling. */
+  scrollbar-gutter: stable;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }

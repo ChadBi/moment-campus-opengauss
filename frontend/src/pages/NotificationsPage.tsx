@@ -45,7 +45,7 @@ const NotificationsPage: React.FC = () => {
 
   if (!isAuthenticated) {
     return (
-      <div className="mx-auto max-w-3xl py-3 sm:py-4">
+      <div className="py-3 sm:py-4">
         <header className="mb-5 px-1">
           <h1 className="font-display font-bold text-[24px] tracking-wide text-lake leading-tight">通知</h1>
           <p className="text-ink-muted text-sm mt-1">登录后查看通知消息</p>
@@ -109,7 +109,7 @@ const NotificationsPage: React.FC = () => {
   const unreadCount = notifications.filter(n => !n.is_read).length;
 
   return (
-    <div className="mx-auto max-w-3xl py-3 sm:py-4">
+    <div className="py-3 sm:py-4">
       <header className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="font-display font-bold text-[24px] tracking-wide text-lake leading-tight">通知</h1>

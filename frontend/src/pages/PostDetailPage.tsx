@@ -481,7 +481,7 @@ const PostDetailPage: React.FC = () => {
 
   if (loading) {
     return (
-      <div className="max-w-2xl mx-auto py-16">
+      <div className="py-16">
         <div className="bg-paper border border-line/60 rounded-[16px]">
           <LoadingState title="正在加载校园信息" />
         </div>
@@ -491,7 +491,7 @@ const PostDetailPage: React.FC = () => {
 
   if (postError) {
     return (
-      <div className="max-w-2xl mx-auto py-16">
+      <div className="py-16">
         <div className="bg-paper border border-line/60 rounded-[16px]">
           <ErrorState description={postError} onRetry={() => void loadPost()} />
         </div>
@@ -501,7 +501,7 @@ const PostDetailPage: React.FC = () => {
 
   if (!post) {
     return (
-      <div className="max-w-2xl mx-auto py-16">
+      <div className="py-16">
         <EmptyState
           title="这条信息不存在或已失效"
           description="可能已被发布者删除，或链接有误。"
@@ -545,7 +545,7 @@ const PostDetailPage: React.FC = () => {
   };
 
   return (
-    <div className="mx-auto max-w-3xl py-3 sm:py-4">
+    <div className="py-3 sm:py-4">
       <button
         onClick={() => returnToPosts(navigate, new URLSearchParams(location.search).get('school') ?? currentSchoolCode)}
         className={`mb-2 inline-flex min-h-10 items-center gap-1 rounded-md px-1.5 text-sm text-ink-muted hover:text-lake ${controlFocus}`}

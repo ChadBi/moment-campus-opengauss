@@ -427,7 +427,7 @@ const ProfilePage: React.FC = () => {
 
   if (!isAuthenticated) {
     return (
-      <div className="max-w-2xl mx-auto py-4">
+      <div className="py-4">
         <header className="mb-5 px-1">
           <h1 className="font-display font-bold text-[24px] tracking-wide text-lake leading-tight">我的</h1>
           <p className="text-ink-muted text-sm mt-1">登录后查看个人信息</p>
@@ -527,7 +527,7 @@ const ProfilePage: React.FC = () => {
 
   if (loading) {
     return (
-      <div className="max-w-2xl mx-auto py-16">
+      <div className="py-16">
         <Loading text="加载中..." />
       </div>
     );
@@ -535,7 +535,7 @@ const ProfilePage: React.FC = () => {
 
   if (!userInfo) {
     return (
-      <div className="mx-auto max-w-2xl py-6">
+      <div className="py-6">
         <ErrorState title="个人资料暂时无法加载" onRetry={() => void loadUserInfo()} />
       </div>
     );
@@ -577,7 +577,7 @@ const ProfilePage: React.FC = () => {
   };
 
   return (
-    <div className="mx-auto max-w-3xl py-3 sm:py-4">
+    <div className="py-3 sm:py-4">
       <header className="mb-4 flex items-center justify-between gap-2">
         <h1 className="font-display text-[24px] font-bold tracking-wide text-lake">我的</h1>
         {(user?.role === 'admin' || user?.role === 'super_admin') && (

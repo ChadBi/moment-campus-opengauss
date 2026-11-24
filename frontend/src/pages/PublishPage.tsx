@@ -36,7 +36,7 @@ const PublishPage: React.FC = () => {
   };
 
   return (
-    <div className="max-w-2xl mx-auto py-4">
+    <div className="py-4">
       <header className="mb-5 px-1">
         <h1 className="font-display font-bold text-[24px] tracking-wide text-lake leading-tight">
           {editPostId ? '编辑草稿' : '发布此刻'}

@@ -1,10 +1,11 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { Suspense, useState, useEffect, useRef } from 'react';
 import { Link, Navigate, useNavigate, Outlet, useLocation } from 'react-router-dom';
 import { useAuthStore } from '../../store/useAuthStore';
 import { authApi } from '../../services/auth';
 import { Avatar } from '../../components/ui/Avatar';
 import { Badge } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
+import { Loading } from '../../components/ui/Loading';
 import {
   LayoutDashboard,
   FileText,
@@ -337,7 +338,9 @@ const AdminDashboard: React.FC = () => {
 
         {/* 页面内容 */}
         <div className="min-w-0 flex-1 p-4 lg:p-6">
-          <Outlet />
+          <Suspense fallback={<div className="py-10"><Loading text="正在加载页面" /></div>}>
+            <Outlet />
+          </Suspense>
         </div>
       </main>
     </div>

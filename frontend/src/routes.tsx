@@ -1,5 +1,5 @@
 import React, { Suspense, lazy, useEffect } from 'react';
-import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate, Outlet, useLocation } from 'react-router-dom';
 import { MainLayout } from './components/layout';
 import { Loading } from './components/ui';
 import { useAuthStore } from './store/useAuthStore';
@@ -221,42 +221,44 @@ const AnimatedRoutes: React.FC = () => {
         {/* Protected Routes with MainLayout */}
         <Route element={<MainLayout />}>
           <Route path="/home" element={<HomePage />} />
-          <Route path="/hot-ranking" element={<HotRankingPage />} />
           <Route path="/map" element={<MapPage />} />
-          <Route path="/search" element={<SearchPage />} />
-          <Route path="/posts/:id" element={<PostDetailPage />} />
-          {/* TOPIC-01.1: 用户端专题（列表 + 详情，仅展示已发布） */}
-          <Route path="/topics" element={<TopicListPage />} />
-          <Route path="/topics/:id" element={<TopicDetailPage />} />
-          {/* A-05: 校园地点页（设施资料、AI 摘要与评分评价） */}
-          <Route path="/locations" element={<LocationPage />} />
-          <Route path="/locations/:locationId" element={<LocationPage />} />
+          <Route element={<div className="mx-auto min-w-0 max-w-3xl"><Outlet /></div>}>
+            <Route path="/hot-ranking" element={<HotRankingPage />} />
+            <Route path="/search" element={<SearchPage />} />
+            <Route path="/posts/:id" element={<PostDetailPage />} />
+            {/* TOPIC-01.1: 用户端专题（列表 + 详情，仅展示已发布） */}
+            <Route path="/topics" element={<TopicListPage />} />
+            <Route path="/topics/:id" element={<TopicDetailPage />} />
+            {/* A-05: 校园地点页（设施资料、AI 摘要与评分评价） */}
+            <Route path="/locations" element={<LocationPage />} />
+            <Route path="/locations/:locationId" element={<LocationPage />} />
 
-          {/* Protected Routes */}
-          <Route
-            path="/notifications"
-            element={
-              <ProtectedRoute>
-                <NotificationsPage />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/profile"
-            element={
-              <ProtectedRoute>
-                <ProfilePage />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/publish"
-            element={
-              <ProtectedRoute>
-                <PublishPage />
-              </ProtectedRoute>
-            }
-          />
+            {/* Protected Routes */}
+            <Route
+              path="/notifications"
+              element={
+                <ProtectedRoute>
+                  <NotificationsPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/profile"
+              element={
+                <ProtectedRoute>
+                  <ProfilePage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/publish"
+              element={
+                <ProtectedRoute>
+                  <PublishPage />
+                </ProtectedRoute>
+              }
+            />
+          </Route>
         </Route>
 
         {/* Admin Routes (require admin role) */}

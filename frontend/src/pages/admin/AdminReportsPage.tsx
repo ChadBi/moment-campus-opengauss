@@ -188,7 +188,7 @@ const AdminReportsPage: React.FC = () => {
   return (
     <div className="space-y-4">
       {/* 页面标题 */}
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold text-ink">举报管理</h1>
           <p className="text-ink-sub text-sm mt-1">共 {total} 条举报</p>

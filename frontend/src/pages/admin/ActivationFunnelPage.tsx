@@ -297,7 +297,7 @@ const ActivationFunnelPage: React.FC = () => {
                 </div>
 
                 {/* 阶段进度 */}
-                <div className="flex-1 min-w-[280px]">
+                <div className="min-w-0 grow basis-56 sm:basis-[280px]">
                   <div className="flex items-center gap-1.5 mb-1.5">
                     <span className="text-xs text-ink-muted">
                       阶段进度

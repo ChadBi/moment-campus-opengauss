@@ -37,7 +37,7 @@ const HotRankingPage: React.FC = () => {
   const posts = (data?.items ?? []) as Post[];
 
   return (
-    <div className="mx-auto min-w-0 max-w-2xl space-y-4 py-3 sm:py-5">
+    <div className="space-y-4 py-3 sm:py-5">
       <header className="rounded-[16px] border border-line bg-paper px-4 py-4 sm:px-6">
         <button type="button" className="inline-flex min-h-10 items-center gap-2 rounded-lg px-2 text-sm text-lake hover:bg-paper-hover focus-visible:outline focus-visible:outline-lake" onClick={() => returnToPosts(navigate, school)}>
           <ArrowLeft size={16} aria-hidden="true" /> 返回

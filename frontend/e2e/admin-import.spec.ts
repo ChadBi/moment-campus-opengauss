@@ -48,7 +48,8 @@ test('开通向导保留跨行记录与源行号，坏文件清除旧预览', as
     { type: 'location', name: '缺坐标', description: '待补充', latitude: null, longitude: null },
   ]);
   await expect(page.getByText('第 4 行', { exact: true })).toBeVisible();
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+  const widths = await page.evaluate(() => ({ page: document.documentElement.scrollWidth, available: document.body.clientWidth }));
+  expect(widths.page).toBeLessThanOrEqual(widths.available);
 
   await upload.setInputFiles({
     name: 'malformed.csv',

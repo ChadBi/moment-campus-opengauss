@@ -229,7 +229,7 @@ function LocationPageContent({ locationId }: { locationId?: number }) {
   }, [activeId, showToast]);
 
   return (
-    <div className="mx-auto max-w-3xl py-3 sm:py-4">
+    <div className="py-3 sm:py-4">
       {!activeId && <>
       {/* 页头 */}
       <header className="mb-4 flex flex-wrap items-end justify-between gap-3">

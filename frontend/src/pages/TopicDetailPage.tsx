@@ -57,7 +57,7 @@ const TopicDetailPage: React.FC = () => {
 
   if (loading) {
     return (
-      <div className="max-w-2xl mx-auto py-8">
+      <div className="py-8">
         <div className="bg-paper border border-line/60 rounded-[16px]">
           <LoadingState title="正在展开专题" />
         </div>
@@ -67,7 +67,7 @@ const TopicDetailPage: React.FC = () => {
 
   if (error) {
     return (
-      <div className="max-w-2xl mx-auto py-8">
+      <div className="py-8">
         <div className="bg-paper border border-line/60 rounded-[16px]">
           <ErrorState description={error} onRetry={() => void loadTopic()} />
           <div className="flex justify-center pb-8 -mt-6">
@@ -82,14 +82,14 @@ const TopicDetailPage: React.FC = () => {
 
   if (!topic) {
     return (
-      <div className="max-w-2xl mx-auto py-8">
+      <div className="py-8">
         <EmptyState title="专题不存在" description="它可能已经下线或被移除。" />
       </div>
     );
   }
 
   return (
-    <div className="max-w-2xl mx-auto py-4">
+    <div className="py-4">
       {/* 返回按钮 */}
       <button
         onClick={() => navigate('/topics')}

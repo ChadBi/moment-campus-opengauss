@@ -852,7 +852,7 @@ const SearchPageContent: React.FC = () => {
   const schoolSearch = currentSchoolCode ? '?school=' + encodeURIComponent(currentSchoolCode) : '';
 
   return (
-    <div className="mx-auto max-w-3xl py-4">
+    <div className="py-4">
       <header className="mb-5 px-1">
         <h1 className="font-display font-bold text-[24px] tracking-wide text-lake leading-tight">搜索</h1>
       </header>

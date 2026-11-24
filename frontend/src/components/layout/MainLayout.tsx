@@ -1,6 +1,7 @@
-import React, { useEffect, useState } from 'react';
+import React, { Suspense, useEffect, useState } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
 import { Header } from './Header';
+import { Loading } from '../ui/Loading';
 import { Sidebar } from './Sidebar';
 import { MobileNav } from './MobileNav';
 import { SkipLink } from './SkipLink';
@@ -58,7 +59,9 @@ export const MainLayout: React.FC = () => {
           tabIndex={-1}
         >
           <div className="max-w-[1680px] mx-auto">
-            <Outlet />
+            <Suspense fallback={<div className="py-10"><Loading text="正在加载页面" /></div>}>
+              <Outlet />
+            </Suspense>
           </div>
         </main>
       </div>
