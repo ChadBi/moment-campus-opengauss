@@ -239,6 +239,7 @@ const AnimatedRoutes: React.FC = () => {
           <Route path="/topics/:id" element={<TopicDetailPage />} />
           {/* A-05: 校园地点页（设施资料、AI 摘要与评分评价） */}
           <Route path="/locations" element={<LocationPage />} />
+          <Route path="/locations/:locationId" element={<LocationPage />} />
 
           {/* Protected Routes */}
           <Route

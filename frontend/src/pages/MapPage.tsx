@@ -1,9 +1,9 @@
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import maplibregl from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Plus, Minus, X, MapPin, AlertCircle, RefreshCw, ChevronRight, Edit3, Star, MessageSquare, Check, LogIn, BadgeCheck, StarHalf } from 'lucide-react';
-import { locationsApi, type LocationItem, type LocationReviewItem } from '../services/locations';
+import { locationsApi, type LocationItem, type LocationReviewItem, type LocationSummary } from '../services/locations';
 import { postsApi } from '../services/posts';
 import type { Post } from '../types';
 import { Loading } from '../components/ui/Loading';
@@ -16,6 +16,8 @@ import { useUIStore } from '../store/useUIStore';
 import { useCampusStore } from '../store/useCampusStore';
 import { logger } from '../utils/logger';
 import { formatRelativeTime } from '../utils/date';
+import { LOCATION_TYPE_OPTIONS, locationCategory } from '../constants/locationTypes';
+import { LocationCategoryFilters, type PlaceCategoryFilter } from '../components/LocationCategoryFilters';
 import {
   clearMapLocationLayer,
   installMapLocationLayer,
@@ -33,6 +35,10 @@ const FALLBACK_ZOOM = 16;
 
 const MapPage: React.FC = () => {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const requestedPlace = searchParams.get('location');
+  const schoolCode = useCampusStore((state) => state.currentSchoolCode);
+  const handledDeepLink = useRef<string | null>(null);
   const { isAuthenticated } = useAuthStore();
   const { showToast } = useUIStore();
   // P1-002: 从全局 store 读取当前学校中心点/缩放，支持多租户切换
@@ -71,12 +77,22 @@ const MapPage: React.FC = () => {
   const [mapFailed, setMapFailed] = useState(false);
   // 地图加载失败降级所需的全部地点（与地图渲染共用同一份数据）
   const [locations, setLocations] = useState<LocationItem[]>([]);
+  const [category, setCategory] = useState<PlaceCategoryFilter>('all');
+  const categories = useMemo(
+    () => LOCATION_TYPE_OPTIONS.filter((type) => locations.some((loc) => locationCategory(loc.location_category) === type)),
+    [locations],
+  );
+  const displayedLocations = useMemo(
+    () => locations.filter((loc) => category === 'all' || locationCategory(loc.location_category) === category),
+    [locations, category],
+  );
   const [locationsLoading, setLocationsLoading] = useState(false);
   const [locationsError, setLocationsError] = useState(false);
   // 发帖侧滑面板
   const [createPanel, setCreatePanel] = useState<CreatePanel>(null);
   // D-04: 地点面板
   const [locationPanel, setLocationPanel] = useState<LocationItem | null>(null);
+  const [locationSummary, setLocationSummary] = useState<LocationSummary | null>(null);
   const [createLocationModalOpen, setCreateLocationModalOpen] = useState(false);
 
   // 地点面板：评价列表展开状态
@@ -178,6 +194,7 @@ const MapPage: React.FC = () => {
   useEffect(() => {
     if (!locationPanel) {
       void Promise.resolve().then(() => {
+        setLocationSummary(null);
         setLocationPosts([]);
         setLocationReviews([]);
         setLocationReviewsOpen(false);
@@ -191,6 +208,7 @@ const MapPage: React.FC = () => {
     let cancelled = false;
     void Promise.resolve()
       .then(async () => {
+        setLocationSummary(null);
         setLocationPostsLoading(true);
         setLocationPostsError(false);
         setLocationReviewsLoading(true);
@@ -208,6 +226,7 @@ const MapPage: React.FC = () => {
           setLocationPosts(postsRes.items ?? []);
           setLocationReviews(reviewsRes.items);
           setLocationMyReview(detail.my_review ?? null);
+          setLocationSummary(detail.summary);
           if (detail.my_review) {
             setLocationScore(detail.my_review.score);
             setLocationReviewContent(detail.my_review.content ?? '');
@@ -238,7 +257,7 @@ const MapPage: React.FC = () => {
       if (requestId !== locationRequestRef.current) return;
       setLocations(data);
       locationsRef.current = new Map(data.map((loc) => [loc.id, loc]));
-      if (map.current) setMapLocationLayerData(map.current, data);
+
     } catch (err: unknown) {
       if (requestId === locationRequestRef.current) {
         logger.error('加载地点失败:', err);
@@ -257,58 +276,68 @@ const MapPage: React.FC = () => {
   useEffect(() => {
     if (!mapContainer.current || map.current) return;
 
-    const mapInstance = new maplibregl.Map({
-      container: mapContainer.current,
-      style: {
-        version: 8,
-        sources: {
-          // P2-008: 切换为国内可达瓦片源（高德栅格），避免 OSM 瓦片在国内加载缓慢/不可达
-          amap: {
-            type: 'raster',
-            tiles: [
-              'https://webrd01.is.autonavi.com/appmaptile?lang=zh_cn&size=1&scale=1&style=8&x={x}&y={y}&z={z}',
-              'https://webrd02.is.autonavi.com/appmaptile?lang=zh_cn&size=1&scale=1&style=8&x={x}&y={y}&z={z}',
-              'https://webrd03.is.autonavi.com/appmaptile?lang=zh_cn&size=1&scale=1&style=8&x={x}&y={y}&z={z}',
-              'https://webrd04.is.autonavi.com/appmaptile?lang=zh_cn&size=1&scale=1&style=8&x={x}&y={y}&z={z}',
-            ],
-            tileSize: 256,
-            attribution: '&copy; 高德地图 (AMap)',
+    let mapInstance: maplibregl.Map;
+    try {
+      mapInstance = new maplibregl.Map({
+        container: mapContainer.current,
+        style: {
+          version: 8,
+          sources: {
+            // P2-008: 切换为国内可达瓦片源（高德栅格），避免 OSM 瓦片在国内加载缓慢/不可达
+            amap: {
+              type: 'raster',
+              tiles: [
+                'https://webrd01.is.autonavi.com/appmaptile?lang=zh_cn&size=1&scale=1&style=8&x={x}&y={y}&z={z}',
+                'https://webrd02.is.autonavi.com/appmaptile?lang=zh_cn&size=1&scale=1&style=8&x={x}&y={y}&z={z}',
+                'https://webrd03.is.autonavi.com/appmaptile?lang=zh_cn&size=1&scale=1&style=8&x={x}&y={y}&z={z}',
+                'https://webrd04.is.autonavi.com/appmaptile?lang=zh_cn&size=1&scale=1&style=8&x={x}&y={y}&z={z}',
+              ],
+              tileSize: 256,
+              attribution: '&copy; 高德地图 (AMap)',
+            },
           },
+          layers: [
+            {
+              id: 'amap-tiles',
+              type: 'raster',
+              source: 'amap',
+              minzoom: 0,
+              maxzoom: 19,
+            },
+          ],
         },
-        layers: [
-          {
-            id: 'amap-tiles',
-            type: 'raster',
-            source: 'amap',
-            minzoom: 0,
-            maxzoom: 19,
-          },
-        ],
-      },
-      center: activeCenterRef.current,
-      zoom: activeZoomRef.current,
-      // P1-003: 地图交互稳定性配置
-      dragRotate: false,
-      doubleClickZoom: false,
-      pitch: 0,
-      bearing: 0,
-      maxPitch: 0,
-    });
-
-    mapInstance.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'bottom-right');
+        center: activeCenterRef.current,
+        zoom: activeZoomRef.current,
+        // P1-003: 地图交互稳定性配置
+        dragRotate: false,
+        doubleClickZoom: false,
+        pitch: 0,
+        bearing: 0,
+        maxPitch: 0,
+      });
+    } catch (error) {
+      logger.error('地图初始化失败:', error);
+      setMapFailed(true);
+      return;
+    }
 
     mapInstance.on('load', () => {
       installMapLocationLayer(mapInstance);
       setMapReady(true);
-      void loadLocations();
     });
+
+    const resizeObserver = new ResizeObserver(() => mapInstance.resize());
+    resizeObserver.observe(mapInstance.getContainer());
 
     // 地点标记点击 → 打开地点信息面板（评分 + 描述 + 相关帖子）
     mapInstance.on('click', MAP_LOCATION_LAYER_ID, (event) => {
       const locationId = event.features?.[0]?.properties?.locationId;
       if (typeof locationId !== 'number') return;
       const loc = locationsRef.current.get(locationId);
-      if (loc) setLocationPanel(loc);
+      if (loc) {
+        setCreatePanel(null);
+        setLocationPanel(loc);
+      }
     });
     mapInstance.on('mouseenter', MAP_LOCATION_LAYER_ID, () => {
       mapInstance.getCanvas().style.cursor = 'pointer';
@@ -317,22 +346,32 @@ const MapPage: React.FC = () => {
       mapInstance.getCanvas().style.cursor = '';
     });
 
-    // DSC-01.3: 监听地图加载错误，触发降级到列表视图
-    mapInstance.on('error', (e) => {
-      const err = (e as unknown as { error?: Error })?.error;
-      logger.error('地图加载失败:', err || e);
-      setMapFailed(true);
-      showToast('地图加载失败，已切换到列表视图', 'error');
+    const showMapFallback = () => setMapFailed(true);
+    let hasRasterTile = false;
+    let fallbackTimer: number | undefined;
+    mapInstance.on('sourcedata', (event) => {
+      if (event.sourceId === 'amap' && event.tile?.state === 'loaded') {
+        hasRasterTile = true;
+        window.clearTimeout(fallbackTimer);
+      }
     });
+    mapInstance.on('error', (event) => {
+      logger.error('地图资源加载失败:', event.error);
+      if (hasRasterTile || fallbackTimer !== undefined) return;
+      // A failed tile need not hide already usable areas.
+      fallbackTimer = window.setTimeout(showMapFallback, 4000);
+    });
+    mapInstance.on('webglcontextlost', showMapFallback);
 
     // 地图点击空白处：登录用户打开发帖面板，未登录提示
     mapInstance.on('click', (e) => {
       // 地点标记的点击由上面的图层事件处理，不能同时打开“发布”面板。
-      if (mapInstance.queryRenderedFeatures(e.point, { layers: [MAP_LOCATION_LAYER_ID] }).length > 0) return;
+      if (!mapInstance.getLayer(MAP_LOCATION_LAYER_ID) || mapInstance.queryRenderedFeatures(e.point, { layers: [MAP_LOCATION_LAYER_ID] }).length > 0) return;
       if (!authRef.current) {
         showToast('请先登录后再发布信息', 'info');
         return;
       }
+      setLocationPanel(null);
       setCreatePanel({ type: 'create', lngLat: { lng: e.lngLat.lng, lat: e.lngLat.lat } });
     });
 
@@ -344,6 +383,8 @@ const MapPage: React.FC = () => {
     return () => {
       locationRequestRef.current += 1;
       locationsRef.current.clear();
+      resizeObserver.disconnect();
+      window.clearTimeout(fallbackTimer);
       if (import.meta.env.DEV) {
         delete (window as Window & { __momentCampusMap?: maplibregl.Map }).__momentCampusMap;
       }
@@ -355,14 +396,18 @@ const MapPage: React.FC = () => {
 
   // 学校切换：清空旧学校地点标记并重新定位
   useEffect(() => {
-    if (!map.current || !mapReady) return;
+    if (!(mapReady || mapFailed) || currentSchoolId === null) return;
     locationRequestRef.current += 1;
     clearMapLocationLayer(map.current);
     locationsRef.current.clear();
     setLocations([]);
+    setCategory('all');
     setLocationPanel(null);
+    setLocationSummary(null);
+    setCreatePanel(null);
+    handledDeepLink.current = null;
     setLocationsError(false);
-    map.current.flyTo({
+    map.current?.flyTo({
       center: activeCenter,
       zoom: activeZoom,
       duration: 800,
@@ -370,7 +415,38 @@ const MapPage: React.FC = () => {
     // 切换后主动加载该校全部地点
     void loadLocations();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [currentSchoolId, currentSchoolCenter, currentSchoolZoom, mapReady]);
+  }, [currentSchoolId, currentSchoolCenter, currentSchoolZoom, mapReady, mapFailed]);
+
+  const selectedId = locationPanel?.id;
+  useEffect(() => {
+    if (mapReady && map.current) setMapLocationLayerData(map.current, locations, category, selectedId);
+  }, [mapReady, locations, category, selectedId]);
+
+  useEffect(() => {
+    if (!requestedPlace) {
+      handledDeepLink.current = null;
+      return;
+    }
+    const key = `${schoolCode}:${requestedPlace}`;
+    if (handledDeepLink.current === key) return;
+    const place = locations.find((loc) => String(loc.id) === requestedPlace && loc.school_id === currentSchoolId);
+    if (!place) return;
+    handledDeepLink.current = key;
+    setCategory('all');
+    setLocationPanel(place);
+  }, [requestedPlace, schoolCode, currentSchoolId, locations]);
+
+  const selectedCoordinates = locationPanel ? [locationPanel.longitude, locationPanel.latitude] as const : null;
+  const selectedLongitude = selectedCoordinates?.[0];
+  const selectedLatitude = selectedCoordinates?.[1];
+  useEffect(() => {
+    if (!mapReady || !map.current || selectedLongitude === undefined || selectedLatitude === undefined) return;
+    map.current.resize();
+    map.current.easeTo({
+      center: [selectedLongitude, selectedLatitude],
+      duration: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 300,
+    });
+  }, [mapReady, selectedLongitude, selectedLatitude]);
 
   // DSC-01.3: 地图加载失败后的"重试地图"按钮
   const handleRetryMap = useCallback(() => {
@@ -397,25 +473,19 @@ const MapPage: React.FC = () => {
   }, []);
 
   return (
-    <div className="relative h-[calc(100vh-4rem)] -m-4 md:-m-6 flex flex-col bg-mist">
-      {/* 顶部工具栏：标题（楷体）+ 实时状态标签 */}
-      <div className="flex items-center justify-between gap-3 px-4 py-3 bg-paper/80 backdrop-blur-md border-b border-line/60 z-20">
-        <div className="flex items-center gap-3 min-w-0">
-          <h2 className="font-display font-extrabold text-lg md:text-xl text-lake whitespace-nowrap tracking-[0.04em]">
-            校园生活地图
-          </h2>
-          <span className="inline-flex items-center gap-1.5 text-grass bg-grass/15 rounded-full px-2.5 py-1 text-[11px] font-semibold whitespace-nowrap">
-            <span className="w-1.5 h-1.5 bg-grass rounded-full animate-pulse-soft" />
-            实时更新
-          </span>
-        </div>
-      </div>
-
-      {/* 地图容器：大圆角(23px) + 纸张纹理叠加 */}
-      <div className="relative flex-1 m-3 rounded-[23px] overflow-hidden border border-line shadow-md">
-        <div ref={mapContainer} className="w-full h-full" />
-        {/* 纸张噪点纹理 */}
-        <div className="paper-noise" />
+    <div className={`relative grid h-[calc(100dvh-11.75rem-env(safe-area-inset-bottom))] min-h-[24rem] min-w-0 gap-2 bg-mist md:h-[calc(100dvh-5.5rem)] md:gap-3 ${
+      locationPanel ? 'grid-rows-[minmax(8rem,2fr)_minmax(0,3fr)] md:grid-cols-[minmax(0,1fr)_minmax(296px,27%)] md:grid-rows-[minmax(0,1fr)]' : 'grid-rows-[minmax(0,1fr)]'
+    }`}>
+      <div className="relative isolate min-h-0 min-w-0 overflow-hidden rounded-[16px] border border-line bg-paper shadow-sm">
+        <div ref={mapContainer} className="h-full w-full" aria-label="校园地图" />
+        {!mapFailed && !createPanel && !locationsError && (
+          <LocationCategoryFilters
+            value={category}
+            categories={categories}
+            onChange={(value) => { setCategory(value); setLocationPanel(null); }}
+            className="pointer-events-none absolute inset-x-2 top-2 z-10 [&_button]:pointer-events-auto md:inset-x-4 md:top-4"
+          />
+        )}
 
         {/* DSC-01.3: 地图加载失败时的列表降级视图 */}
         {mapFailed && (
@@ -454,17 +524,18 @@ const MapPage: React.FC = () => {
                   重试
                 </button>
               </div>
-            ) : locations.length === 0 ? (
+            ) : displayedLocations.length === 0 ? (
               <div className="p-8 text-center text-ink-muted">
                 <MapPin size={36} className="mx-auto mb-3 opacity-40" />
                 <p className="text-sm">当前学校暂无地点</p>
               </div>
             ) : (
               <div className="divide-y divide-line/60">
-                {locations.map((loc) => (
-                  <div
+                {displayedLocations.map((loc) => (
+                  <button
+                    type="button"
                     key={loc.id}
-                    className="p-4 hover:bg-mist cursor-pointer flex items-start gap-3 transition-colors"
+                    className="flex w-full items-start gap-3 p-4 text-left transition-colors hover:bg-mist"
                     onClick={() => setLocationPanel(loc)}
                   >
                     <div className="w-9 h-9 rounded-full bg-lamp/15 flex items-center justify-center flex-shrink-0">
@@ -484,7 +555,7 @@ const MapPage: React.FC = () => {
                       </p>
                     </div>
                     <ChevronRight size={16} className="text-ink-muted mt-1 flex-shrink-0" />
-                  </div>
+                  </button>
                 ))}
               </div>
             )}
@@ -492,7 +563,7 @@ const MapPage: React.FC = () => {
         )}
 
         {/* 自定义缩放控制 */}
-        <div className="absolute bottom-6 right-3 z-10 flex flex-col gap-1">
+        {!mapFailed && <div className="absolute bottom-6 right-3 z-10 flex flex-col gap-1">
           <button
             onClick={handleZoomIn}
             className="w-9 h-9 bg-paper/90 backdrop-blur-sm rounded-t-md shadow-md border border-line flex items-center justify-center hover:bg-white active:bg-mist transition-colors"
@@ -507,9 +578,9 @@ const MapPage: React.FC = () => {
           >
             <Minus size={16} className="text-ink" />
           </button>
-        </div>
+        </div>}
 
-        {isAuthenticated && (
+        {isAuthenticated && !mapFailed && (
           <button
             type="button"
             onClick={() => setCreateLocationModalOpen(true)}
@@ -522,8 +593,8 @@ const MapPage: React.FC = () => {
         )}
 
         {/* 加载指示器 */}
-        {locationsLoading && (
-          <div className="absolute top-3 right-3 z-10">
+        {locationsLoading && !mapFailed && (
+          <div className="absolute bottom-6 left-3 z-10">
             <div className="bg-paper/90 backdrop-blur-sm rounded-full px-3 py-1.5 shadow-md border border-line flex items-center gap-2">
               <Loading size="sm" />
               <span className="text-xs text-ink-sub">加载中</span>
@@ -542,14 +613,61 @@ const MapPage: React.FC = () => {
           </div>
         )}
 
-        {/* D-04: 地点侧滑面板 */}
+        {/* 发帖侧滑面板 */}
+        {createPanel && (
+          <>
+            {/* 半透明遮罩：移动端点击关闭 */}
+            <div
+              className="absolute inset-0 z-20 bg-ink/20 backdrop-blur-[1px] md:bg-transparent md:backdrop-blur-none"
+              onClick={() => setCreatePanel(null)}
+            />
+            <aside className="absolute top-0 right-0 bottom-0 z-30 w-full sm:w-[340px] md:w-[360px] bg-paper shadow-2xl border-l border-line flex flex-col map-slide-panel">
+              <button
+                onClick={() => setCreatePanel(null)}
+                className="absolute top-3 right-3 z-10 w-8 h-8 rounded-full bg-mist/80 backdrop-blur-sm flex items-center justify-center text-ink-sub hover:text-ink hover:bg-mist transition-colors"
+                aria-label="关闭"
+              >
+                <X size={16} />
+              </button>
+              <div className="h-[80px] bg-gradient-to-br from-lake/15 via-mist to-lamp/10 flex items-center px-5 flex-shrink-0">
+                <div className="flex items-center gap-2.5">
+                  <div className="w-9 h-9 rounded-full bg-lamp/20 flex items-center justify-center">
+                    <Edit3 size={16} className="text-lamp" />
+                  </div>
+                  <div>
+                    <div className="text-[11px] font-semibold text-ink-muted uppercase tracking-wider">New Post</div>
+                    <div className="font-display font-bold text-base text-ink">在此处发布信息</div>
+                  </div>
+                </div>
+              </div>
+
+              {/* PUB-01.1：表单复用 PostForm（variant='panel'） */}
+              <div className="flex-1 overflow-y-auto px-5 py-4">
+                <PostForm
+                  variant="panel"
+                  showCancelButton={false}
+                  onSuccess={() => {
+                    setCreatePanel(null);
+                    // 发布成功后刷新地点（帖子数可能变化）
+                    void loadLocations();
+                    // PUB-01.3：发布成功后跳"我的发布"
+                    setTimeout(() => navigate('/profile'), 800);
+                  }}
+                />
+              </div>
+            </aside>
+          </>
+        )}
+      </div>
+
+        {/* D-04: 地点详情 */}
         {locationPanel && (
-          <aside className="absolute top-2 right-2 bottom-2 z-30 w-[320px] max-w-[85vw] bg-paper shadow-2xl border border-line rounded-[16px] flex flex-col overflow-hidden">
-            <div className="px-5 py-4 bg-gradient-to-br from-lake/15 via-mist to-lamp/10 border-b border-line/60 flex items-start justify-between gap-2">
+          <aside aria-label={`地点详情：${locationPanel.name}`} className="flex min-h-0 min-w-0 flex-col overflow-hidden rounded-[16px] border border-line bg-paper">
+            <div className="flex shrink-0 items-start justify-between gap-2 border-b border-line/60 px-4 py-3">
               <div className="min-w-0">
                 <div className="flex items-center gap-1.5">
                   <MapPin size={16} className="text-lamp flex-shrink-0" />
-                  <h3 className="font-display font-bold text-base text-ink truncate">{locationPanel.name}</h3>
+                  <h2 className="font-display text-lg font-bold text-ink">{locationPanel.name}</h2>
                   {locationPanel.is_verified && (
                     <MapPin size={13} className="text-lake flex-shrink-0" aria-label="官方核验" />
                   )}
@@ -563,7 +681,7 @@ const MapPage: React.FC = () => {
               <button
                 onClick={() => setLocationPanel(null)}
                 className="w-8 h-8 rounded-full bg-mist/80 flex items-center justify-center text-ink-sub hover:text-ink transition-colors flex-shrink-0"
-                aria-label="关闭"
+                aria-label="关闭地点面板"
               >
                 <X size={15} />
               </button>
@@ -576,6 +694,16 @@ const MapPage: React.FC = () => {
                 <MapPin size={12} className="text-lake flex-shrink-0" />
                 {locationPanel.building || locationPanel.floor || '校园内'}
               </div>
+
+              {locationSummary?.summary_text && (
+                <section className="rounded-[10px] border border-lake/15 bg-lake/5 p-3">
+                  <h3 className="text-sm font-semibold text-lake">AI 此刻摘要</h3>
+                  <p className="mt-1 line-clamp-3 text-sm leading-relaxed text-ink-sub">{locationSummary.summary_text}</p>
+                  <p className="mt-1 text-xs text-ink-muted">
+                    {locationSummary.stale_at ? '待更新 · ' : ''}{locationSummary.source_count} 条来源
+                  </p>
+                </section>
+              )}
 
               {/* 评价区：点击展开/收起评价列表 */}
               <button
@@ -814,8 +942,8 @@ const MapPage: React.FC = () => {
                 )}
               </div>
             </div>
-            <div className="px-5 py-3 border-t border-line/60 flex gap-2">
-              <Button variant="primary" size="sm" onClick={() => navigate(`/locations?location=${locationPanel.id}`)} icon={<MapPin size={14} />}>
+            <div className="flex shrink-0 gap-2 border-t border-line/60 px-4 py-2">
+              <Button variant="primary" size="sm" onClick={() => navigate(`/locations/${locationPanel.id}${schoolCode ? `?school=${encodeURIComponent(schoolCode)}` : ''}`)} icon={<MapPin size={14} />}>
                 查看完整详情
               </Button>
               <Button variant="secondary" size="sm" onClick={() => setLocationPanel(null)}>
@@ -825,63 +953,13 @@ const MapPage: React.FC = () => {
           </aside>
         )}
 
-        {/* 发帖侧滑面板 */}
-        {createPanel && (
-          <>
-            {/* 半透明遮罩：移动端点击关闭 */}
-            <div
-              className="absolute inset-0 z-20 bg-ink/20 backdrop-blur-[1px] md:bg-transparent md:backdrop-blur-none"
-              onClick={() => setCreatePanel(null)}
-            />
-            <aside className="absolute top-0 right-0 bottom-0 z-30 w-full sm:w-[340px] md:w-[360px] bg-paper shadow-2xl border-l border-line flex flex-col map-slide-panel">
-              <button
-                onClick={() => setCreatePanel(null)}
-                className="absolute top-3 right-3 z-10 w-8 h-8 rounded-full bg-mist/80 backdrop-blur-sm flex items-center justify-center text-ink-sub hover:text-ink hover:bg-mist transition-colors"
-                aria-label="关闭"
-              >
-                <X size={16} />
-              </button>
-              <div className="h-[80px] bg-gradient-to-br from-lake/15 via-mist to-lamp/10 flex items-center px-5 flex-shrink-0">
-                <div className="flex items-center gap-2.5">
-                  <div className="w-9 h-9 rounded-full bg-lamp/20 flex items-center justify-center">
-                    <Edit3 size={16} className="text-lamp" />
-                  </div>
-                  <div>
-                    <div className="text-[11px] font-semibold text-ink-muted uppercase tracking-wider">New Post</div>
-                    <div className="font-display font-bold text-base text-ink">在此处发布信息</div>
-                  </div>
-                </div>
-              </div>
-
-              {/* PUB-01.1：表单复用 PostForm（variant='panel'） */}
-              <div className="flex-1 overflow-y-auto px-5 py-4">
-                <PostForm
-                  variant="panel"
-                  showCancelButton={false}
-                  onSuccess={() => {
-                    setCreatePanel(null);
-                    // 发布成功后刷新地点（帖子数可能变化）
-                    void loadLocations();
-                    // PUB-01.3：发布成功后跳"我的发布"
-                    setTimeout(() => navigate('/profile'), 800);
-                  }}
-                />
-              </div>
-            </aside>
-          </>
-        )}
-      </div>
-
       <CreateLocationModal
         isOpen={createLocationModalOpen}
         onClose={() => setCreateLocationModalOpen(false)}
         onCreated={async (_createdId, created) => {
-          if (typeof loadLocations === 'function') {
-            await loadLocations();
-          }
-          if (created && typeof setLocationPanel === 'function') {
-            setLocationPanel(created as unknown as LocationItem);
-          }
+          await loadLocations();
+          setCategory('all');
+          setLocationPanel(created);
         }}
       />
     </div>

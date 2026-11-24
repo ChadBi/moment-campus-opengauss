@@ -1,10 +1,11 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
   MapPin,
   Star,
   StarHalf,
   ChevronRight,
+  ChevronLeft,
   LogIn,
   MessageSquare,
   Check,
@@ -21,7 +22,6 @@ import {
   type LocationDetail,
 } from '../services/locations';
 import { Button } from '../components/ui/Button';
-import { Modal } from '../components/ui/Modal';
 import { EmptyState, ErrorState, LoadingState } from '../components/state';
 import { useAuthStore } from '../store/useAuthStore';
 import { useUIStore } from '../store/useUIStore';
@@ -30,9 +30,16 @@ import { VerifyGate } from '../components/VerifyGate';
 import CreateLocationModal from '../components/CreateLocationModal';
 import { logger } from '../utils/logger';
 import { formatRelativeTime } from '../utils/date';
+import { postsApi } from '../services/posts';
+import { useQuery } from '@tanstack/react-query';
+import { useSchoolQueryKey } from '../hooks/useSchoolQueryKey';
+import { LOCATION_CATEGORIES, locationCategory } from '../constants/locationTypes';
+import { LocationCategoryFilters, type PlaceCategoryFilter } from '../components/LocationCategoryFilters';
 
 // A-05: 校园地点页（当前学校全部地点 + 设施评分评价）
-// 页面形态：按名称排列的学校地点卡片列表；点击卡片打开详情 Modal（评分汇总 + 评价 + 提交/撤回）
+// 校园地点目录与独立详情页共享现有的核验、评价和资料接口。
+
+const confidenceLabels: Record<string, string> = { high: '高', medium: '中等', low: '较低' };
 
 function ScoreStars({ score, size = 14 }: { score: number; size?: number }) {
   const full = Math.floor(score);
@@ -52,21 +59,21 @@ function ScoreStars({ score, size = 14 }: { score: number; size?: number }) {
   );
 }
 
-const LocationPage: React.FC = () => {
+function LocationPageContent({ locationId }: { locationId?: number }) {
   const navigate = useNavigate();
-  const [searchParams] = useSearchParams();
+  const schoolKey = useSchoolQueryKey();
   const { isAuthenticated } = useAuthStore();
   const { showToast } = useUIStore();
-  const { currentSchoolName } = useCampusStore();
+  const { currentSchoolName, currentSchoolCode, currentSchoolId } = useCampusStore();
+  const schoolSearch = currentSchoolCode ? '?school=' + encodeURIComponent(currentSchoolCode) : '';
 
   const [locations, setLocations] = useState<LocationItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  // 详情 Modal 状态
-  const [activeId, setActiveId] = useState<number | null>(null);
+  const activeId = locationId;
   const [detail, setDetail] = useState<(LocationDetail & { reviews: LocationReviewItem[] }) | null>(null);
-  const [detailLoading, setDetailLoading] = useState(false);
+  const [detailLoading, setDetailLoading] = useState(Boolean(locationId));
   const [detailError, setDetailError] = useState<string | null>(null);
   const [myReview, setMyReview] = useState<LocationReviewItem | null>(null);
   // 评价表单
@@ -84,17 +91,20 @@ const LocationPage: React.FC = () => {
 
   // 地点列表搜索栏：按名称/描述/建筑/楼层过滤
   const [searchKeyword, setSearchKeyword] = useState('');
+  const [category, setCategory] = useState<PlaceCategoryFilter>('all');
   const filteredLocations = useMemo(() => {
     const q = searchKeyword.trim().toLowerCase();
-    if (!q) return locations;
-    return locations.filter(
-      (loc) =>
-        loc.name.toLowerCase().includes(q) ||
-        (loc.description?.toLowerCase().includes(q) ?? false) ||
-        (loc.building?.toLowerCase().includes(q) ?? false) ||
-        (loc.floor?.toLowerCase().includes(q) ?? false)
+    return locations.filter((loc) =>
+      (category === 'all' || locationCategory(loc.location_category) === category) &&
+      (!q || [loc.name, loc.description, loc.building, loc.floor].some((value) => value?.toLowerCase().includes(q)))
     );
-  }, [locations, searchKeyword]);
+  }, [locations, searchKeyword, category]);
+
+  const relatedPosts = useQuery({
+    queryKey: [...schoolKey, 'location-posts', locationId],
+    queryFn: () => postsApi.getPosts({ location_id: locationId, page: 1, page_size: 5, sort: 'latest' }),
+    enabled: Boolean(locationId && detail && currentSchoolId),
+  });
 
   const loadLocations = useCallback(async () => {
     setLoading(true);
@@ -112,7 +122,6 @@ const LocationPage: React.FC = () => {
   }, []);
 
   const openDetail = useCallback(async (locationId: number) => {
-    setActiveId(locationId);
     setDetailLoading(true);
     setDetailError(null);
     setDetail(null);
@@ -139,28 +148,11 @@ const LocationPage: React.FC = () => {
     }
   }, []);
 
-  // 挂载后加载全部地点 + 处理深链 ?location={id}（地图地点面板「查看完整详情」跳转）
   useEffect(() => {
-    void Promise.resolve().then(() => {
-      void loadLocations();
-      const locParam = searchParams.get('location');
-      if (locParam) {
-        const id = Number(locParam);
-        if (Number.isInteger(id) && id > 0) {
-          void openDetail(id);
-        }
-      }
-    });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  const closeDetail = useCallback(() => {
-    setActiveId(null);
-    setDetail(null);
-    setMyReview(null);
-    setFactValue('');
-    setFactReason('');
-  }, []);
+    if (currentSchoolId === null) return;
+    if (locationId) void openDetail(locationId);
+    else void loadLocations();
+  }, [currentSchoolId, locationId, loadLocations, openDetail]);
 
   const handleSubmitFactProposal = useCallback(async () => {
     if (!activeId || !factValue.trim()) return;
@@ -235,7 +227,8 @@ const LocationPage: React.FC = () => {
   }, [activeId, showToast]);
 
   return (
-    <div className="max-w-3xl mx-auto py-4 px-1">
+    <div className="mx-auto max-w-3xl py-3 sm:py-4">
+      {!activeId && <>
       {/* 页头 */}
       <header className="mb-4 flex flex-wrap items-end justify-between gap-3">
         <div>
@@ -243,9 +236,11 @@ const LocationPage: React.FC = () => {
             校园地点
           </h1>
           <p className="text-ink-muted text-sm mt-1">
-            {currentSchoolName || '学校'}全部地点 · 打印店 · 食堂 · 图书馆，看评分做选择
+            {currentSchoolName || '当前学校'}
           </p>
         </div>
+        <div className="flex flex-wrap items-center gap-2">
+        <Link to={`/map${schoolSearch}`} className="inline-flex min-h-[34px] items-center gap-1 rounded-[9px] border border-line bg-paper px-2.5 text-xs font-medium text-lake hover:bg-paper-hover"><MapPin size={14} /> 查看地图</Link>
         <Button
           variant="primary"
           size="sm"
@@ -262,10 +257,11 @@ const LocationPage: React.FC = () => {
         >
           新增地点
         </Button>
+        </div>
       </header>
 
       {/* 搜索框：放在地点列表的容器（bg-paper 卡片）内，统一搜索名称/描述/楼栋/楼层 */}
-      <div className="bg-paper rounded-[16px] border border-line/60 p-4 shadow-sm mb-4">
+      <div className="mb-3 space-y-2">
         <div className="relative">
           <Search
             size={16}
@@ -291,6 +287,7 @@ const LocationPage: React.FC = () => {
             </button>
           )}
         </div>
+        <LocationCategoryFilters value={category} onChange={setCategory} />
       </div>
 
       {loading ? (
@@ -304,27 +301,29 @@ const LocationPage: React.FC = () => {
       ) : filteredLocations.length === 0 ? (
         <div className="bg-paper rounded-[16px] border border-line/60 shadow-sm">
           <EmptyState
-            title={searchKeyword ? '没有匹配的地点' : '暂无地点'}
+            title={searchKeyword || category !== 'all' ? '没有匹配的地点' : '暂无地点'}
             description={searchKeyword ? '试试换个关键词吧' : '去探索更多校园角落吧。'}
             icon={<MapPin size={24} />}
           />
         </div>
       ) : (
-        <div className="grid gap-3 sm:grid-cols-2">
-          {filteredLocations.map((loc) => (
-            <button
+        <div className="grid gap-2.5">
+          {filteredLocations.map((loc) => {
+            const { icon: CategoryIcon, label, color } = LOCATION_CATEGORIES[locationCategory(loc.location_category)];
+            return <Link
               key={loc.id}
-              onClick={() => void openDetail(loc.id)}
+              to={`/locations/${loc.id}${schoolSearch}`}
               className="text-left bg-paper rounded-[14px] border border-line/60 p-4 hover:border-lake/40 hover:shadow-md transition-all group"
             >
               <div className="flex items-start justify-between gap-2">
                 <div className="flex items-center gap-2 min-w-0">
                   <div className="w-9 h-9 rounded-[10px] bg-mist grid place-items-center flex-shrink-0">
-                    <MapPin size={16} className="text-lamp" />
+                    <CategoryIcon size={17} style={{ color }} />
                   </div>
                   <div className="min-w-0">
                     <div className="flex items-center gap-1.5">
-                      <h3 className="font-semibold text-ink text-sm truncate">{loc.name}</h3>
+                      <h2 className="truncate text-sm font-semibold text-ink">{loc.name}</h2>
+                      <span className="shrink-0 text-xs text-ink-muted">{label}</span>
                       {loc.is_verified && (
                         <BadgeCheck size={14} className="text-lake flex-shrink-0" aria-label="官方核验" />
                       )}
@@ -352,24 +351,113 @@ const LocationPage: React.FC = () => {
                   {loc.review_count} 条评价
                 </span>
               </div>
-            </button>
-          ))}
+            </Link>;
+          })}
         </div>
       )}
+      </>}
 
-      {/* 详情 Modal */}
-      <Modal
-        isOpen={activeId !== null}
-        onClose={closeDetail}
-        title={detail?.location.name || '地点详情'}
-        size="md"
-      >
+      {activeId && <div>
+        <Link to={`/locations${schoolSearch}`} className="mb-3 inline-flex items-center gap-1 text-sm text-lake hover:underline">
+          <ChevronLeft size={16} /> 地点列表
+        </Link>
+        <h1 className="mb-3 font-display text-2xl font-bold text-ink">{detail?.location.name || '地点详情'}</h1>
         {detailLoading ? (
           <LoadingState title="正在加载详情" />
         ) : detailError ? (
           <ErrorState description={detailError} onRetry={activeId ? () => void openDetail(activeId) : undefined} />
         ) : detail ? (
-          <div className="space-y-5">
+          <article className="space-y-4 rounded-[16px] border border-line bg-paper p-3.5 sm:p-5">
+            <Link
+              to={`/map?${new URLSearchParams({ ...(currentSchoolCode ? { school: currentSchoolCode } : {}), location: String(activeId) })}`}
+              className="inline-flex items-center gap-1 rounded-[8px] border border-line px-2.5 py-1.5 text-sm text-lake hover:bg-mist"
+            >
+              <MapPin size={14} /> 在地图上查看
+            </Link>
+            {/* 评分汇总 */}
+            <div className="bg-mist/60 rounded-[12px] p-4">
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                <ScoreStars score={detail.location.avg_score} size={18} />
+                <span className="font-display text-xl font-bold text-ink">
+                  {detail.location.rating_count > 0 ? detail.location.avg_score.toFixed(1) : '暂无评分'}
+                </span>
+                <span className="text-xs text-ink-muted">
+                  {detail.location.rating_count} 人评分 · {detail.location.review_count} 条评价
+                </span>
+              </div>
+              {detail.location.description && (
+                <p className="text-sm text-ink-sub mt-2 leading-relaxed">{detail.location.description}</p>
+              )}
+              <div className="text-xs text-ink-muted mt-2 flex items-center gap-1">
+                <MapPin size={12} className="flex-shrink-0" />
+                {detail.location.building || detail.location.floor || '校园内'}
+              </div>
+            </div>
+
+            {/* AI 此刻摘要：只展示管理员批准版本 */}
+            <section className="rounded-[12px] border border-lake/20 bg-lake/5 p-4">
+              <div className="flex items-center justify-between gap-2 mb-2">
+                <h3 className="font-semibold text-ink text-sm">AI「此刻摘要」</h3>
+                {confidenceLabels[detail.summary.confidence_level] && (
+                  <span className="text-[11px] text-lake font-medium">
+                    可信度 {confidenceLabels[detail.summary.confidence_level]}
+                  </span>
+                )}
+              </div>
+              {detail.summary.summary_text ? (
+                <p className="text-sm text-ink-sub leading-relaxed">{detail.summary.summary_text}</p>
+              ) : (
+                <p className="text-sm text-ink-muted">暂无足够近期信息，暂不生成具体结论。</p>
+              )}
+              <div className="mt-2 text-[11px] text-ink-muted">
+                {detail.summary.generated_at
+                  ? `整理于 ${formatRelativeTime(detail.summary.generated_at)} · ${detail.summary.source_count} 条来源`
+                  : '来源达到门槛并经管理员审核后才会展示'}
+              </div>
+              {detail.summary.stale_at && <p className="mt-1 text-xs text-lamp">有新信息，摘要待更新</p>}
+              {detail.summary.claims.length > 0 && (
+                <div className="mt-3 space-y-2">
+                  {detail.summary.claims.map((claim) => (
+                    <details key={claim.claim_id} className="rounded-[10px] bg-paper/80 px-3 py-2">
+                      <summary className="cursor-pointer text-sm text-ink">{claim.text}</summary>
+                      <div className="mt-2 text-[11px] text-ink-muted">
+                        {detail.summary.sources
+                          .filter((source) => claim.source_refs.some((ref) => ref.source_type === source.source_type && ref.source_id === source.source_id))
+                          .map((source) => source.title || source.author_name || ({ post: '帖子', review: '地点评价', fact: '已审核资料' }[source.source_type]))
+                          .join('、') || '暂无可展示的依据'}
+                      </div>
+                    </details>
+                  ))}
+                </div>
+              )}
+              {detail.summary.conflicts.length > 0 && (
+                <div className="mt-3 rounded-[10px] border border-lamp/30 bg-lamp/10 px-3 py-2 text-xs text-ink-sub">
+                  <span className="font-medium">存在相互矛盾的信息：</span>
+                  {detail.summary.conflicts.map((conflict) => conflict.text).join('；')}
+                </div>
+              )}
+              {detail.summary.sources.length > 0 && (
+                <details className="mt-3 border-t border-line/50 pt-2">
+                  <summary className="cursor-pointer text-sm font-medium text-lake">查看 {detail.summary.sources.length} 条来源</summary>
+                  <ul className="mt-2 divide-y divide-line/60">
+                    {detail.summary.sources.map((source) => {
+                      const kind = { post: '帖子', review: '地点评价', fact: '已审核资料' }[source.source_type];
+                      const title = source.title || source.author_name || kind;
+                      return <li key={`${source.source_type}:${source.source_id}`} className="py-2 text-sm text-ink-sub">
+                        <div className="font-medium">
+                          {source.source_type === 'post' ? (
+                            <Link className="text-lake hover:underline" to={`/posts/${source.source_id}${schoolSearch}`}>{title}</Link>
+                          ) : <span>{title}</span>}
+                        </div>
+                        <p className="text-xs text-ink-muted">{kind}{source.created_at ? ` · ${formatRelativeTime(source.created_at)}` : ''}</p>
+                        {source.snippet && <p className="mt-1 text-xs leading-relaxed">{source.snippet}</p>}
+                      </li>;
+                    })}
+                  </ul>
+                </details>
+              )}
+            </section>
+
             {/* 已审核稳定资料：不由 AI 改写 */}
             <section className="rounded-[12px] border border-line/60 p-4">
               <div className="flex items-center justify-between gap-2 mb-3">
@@ -389,79 +477,6 @@ const LocationPage: React.FC = () => {
                 </div>
               )}
             </section>
-
-            {/* AI 此刻摘要：只展示管理员批准版本 */}
-            <section className="rounded-[12px] border border-lake/20 bg-lake/5 p-4">
-              <div className="flex items-center justify-between gap-2 mb-2">
-                <h3 className="font-semibold text-ink text-sm">AI「此刻摘要」</h3>
-                {detail.summary.confidence_level !== 'insufficient' && (
-                  <span className="text-[11px] text-lake font-medium">
-                    可信层级：{detail.summary.confidence_level}
-                  </span>
-                )}
-              </div>
-              {detail.summary.summary_text ? (
-                <p className="text-sm text-ink-sub leading-relaxed">{detail.summary.summary_text}</p>
-              ) : (
-                <p className="text-sm text-ink-muted">暂无足够近期信息，暂不生成具体结论。</p>
-              )}
-              <div className="mt-2 text-[11px] text-ink-muted">
-                {detail.summary.generated_at
-                  ? `整理于 ${formatRelativeTime(detail.summary.generated_at)} · ${detail.summary.source_count} 条来源`
-                  : '来源达到门槛并经管理员审核后才会展示'}
-              </div>
-              {detail.summary.claims.length > 0 && (
-                <div className="mt-3 space-y-2">
-                  {detail.summary.claims.map((claim) => (
-                    <details key={claim.claim_id} className="rounded-[10px] bg-paper/80 px-3 py-2">
-                      <summary className="cursor-pointer text-sm text-ink">{claim.text}</summary>
-                      <div className="mt-2 text-[11px] text-ink-muted">
-                        查看依据：{claim.source_refs.map((ref) => `${ref.source_type}:${ref.source_id}`).join('、')}
-                      </div>
-                    </details>
-                  ))}
-                </div>
-              )}
-              {detail.summary.conflicts.length > 0 && (
-                <div className="mt-3 rounded-[10px] border border-lamp/30 bg-lamp/10 px-3 py-2 text-xs text-ink-sub">
-                  <span className="font-medium">存在相互矛盾的信息：</span>
-                  {detail.summary.conflicts.map((conflict) => conflict.text).join('；')}
-                </div>
-              )}
-              {detail.summary.sources.length > 0 && (
-                <div className="mt-3 border-t border-line/50 pt-2">
-                  <div className="text-[11px] text-ink-muted mb-1">来源卡片</div>
-                  <div className="space-y-1">
-                    {detail.summary.sources.map((source) => (
-                      <div key={`${source.source_type}:${source.source_id}`} className="text-xs text-ink-sub">
-                        <span className="font-medium">{source.source_type}:{source.source_id}</span>
-                        {source.snippet ? ` · ${source.snippet}` : ''}
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
-            </section>
-
-            {/* 评分汇总 */}
-            <div className="bg-mist/60 rounded-[12px] p-4">
-              <div className="flex items-center gap-3">
-                <ScoreStars score={detail.location.avg_score} size={18} />
-                <span className="text-2xl font-display font-bold text-ink">
-                  {detail.location.avg_score.toFixed(1)}
-                </span>
-                <span className="text-xs text-ink-muted">
-                  {detail.location.rating_count} 人评分 · {detail.location.review_count} 条评价
-                </span>
-              </div>
-              {detail.location.description && (
-                <p className="text-sm text-ink-sub mt-2 leading-relaxed">{detail.location.description}</p>
-              )}
-              <div className="text-xs text-ink-muted mt-2 flex items-center gap-1">
-                <MapPin size={12} className="flex-shrink-0" />
-                {detail.location.building || detail.location.floor || '校园内'}
-              </div>
-            </div>
 
             {/* 我的评价：常态紧凑单层布局（标题+更新按钮同排，不做内层卡片嵌套）；避免常态裸露编辑表单误触 */}
             <div className="border border-line/60 rounded-[12px] p-3.5">
@@ -688,21 +703,56 @@ const LocationPage: React.FC = () => {
                 </VerifyGate>
               )}
             </section>
-          </div>
+            <section className="rounded-[12px] border border-line/60 p-4" aria-label="相关帖子">
+              <h2 className="mb-2 text-sm font-semibold text-ink">相关帖子</h2>
+              {relatedPosts.isLoading ? <LoadingState title="正在加载相关帖子" compact /> :
+                relatedPosts.isError ? <ErrorState title="相关帖子加载失败" onRetry={() => void relatedPosts.refetch()} compact /> :
+                relatedPosts.data?.items.length ? (
+                  <ul className="divide-y divide-line/60">
+                    {relatedPosts.data.items.map((post) => (
+                      <li key={post.id}>
+                        <Link to={`/posts/${post.id}${schoolSearch}`} className="flex items-center justify-between gap-2 py-2 text-sm text-lake hover:underline">
+                          {post.title}<ChevronRight size={14} className="shrink-0" />
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                ) : <p className="text-xs text-ink-muted">暂无相关帖子</p>}
+            </section>
+          </article>
         ) : null}
-      </Modal>
+      </div>}
       <CreateLocationModal
         isOpen={createModalOpen}
         onClose={() => setCreateModalOpen(false)}
-        onCreated={async (createdId) => {
-          await loadLocations();
-          if (typeof openDetail === 'function') {
-            await openDetail(createdId);
-          }
-        }}
+        onCreated={(createdId) => navigate(`/locations/${createdId}${schoolSearch}`)}
       />
     </div>
   );
-};
+}
 
-export default LocationPage;
+export default function LocationPage() {
+  const { locationId } = useParams();
+  const [params] = useSearchParams();
+  const schoolId = useCampusStore((state) => state.currentSchoolId);
+  const schoolCode = useCampusStore((state) => state.currentSchoolCode);
+  const schools = useCampusStore((state) => state.schools);
+  const loadingSchools = useCampusStore((state) => state.loadingSchools);
+  const canonicalId = locationId ?? params.get('location');
+  const id = canonicalId ? Number(canonicalId) : undefined;
+  if (id !== undefined && (!Number.isSafeInteger(id) || id <= 0)) {
+    return <EmptyState title="地点不存在" description="请从地点列表重新选择。" />;
+  }
+  if (!locationId && id) {
+    const next = new URLSearchParams(params);
+    next.delete('location');
+    return <Navigate to={{ pathname: `/locations/${id}`, search: next.toString() }} replace />;
+  }
+  if (schoolId === null || (params.get('school') && params.get('school') !== schoolCode)) {
+    if (schoolId !== null && !loadingSchools && !schools.some((school) => school.code === params.get('school'))) {
+      return <EmptyState title="学校不存在" description="请切换到可访问的学校。" />;
+    }
+    return <LoadingState title="正在载入学校" />;
+  }
+  return <LocationPageContent key={`${schoolId}:${id ?? 'list'}`} locationId={id} />;
+}

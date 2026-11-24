@@ -112,6 +112,7 @@ export interface Post {
   category?: CategoryBrief;
   location?: LocationBrief;
   images?: PostImageBrief[];
+  cover_image?: string;
   // 前端需要的额外字段（由后端 PostResponse 注入）
   is_liked?: boolean;
   // GOV-01.4: 协同治理聚合（仅详情端点返回）

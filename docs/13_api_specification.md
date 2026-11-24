@@ -1130,6 +1130,26 @@ app.include_router(api_router, prefix="/api")
 
 本接口及所有地点、学校中心、距离搜索坐标统一使用 **GCJ-02**。
 
+#### 地点分类
+
+`GET /api/v1/locations`、`GET /api/v1/locations/{id}` 和管理端地点响应包含 `location_category`。可用值如下。
+
+| 值 | 显示名称 |
+| --- | --- |
+| `study` | 学习 |
+| `dining` | 餐饮 |
+| `sports` | 运动 |
+| `scenery` | 风景 |
+| `access` | 出入 |
+| `residence` | 住宿 |
+| `services` | 生活服务 |
+| `public_space` | 公共空间 |
+| `other` | 其他 |
+
+`POST /api/v1/locations` 可以传入 `location_category`。旧客户端省略字段时，服务端优先读取描述首行的旧「场所类型」，其次按明确的地点名称归类。其余地点使用 `other`。分类与核验状态各自保存。
+
+本校管理员通过 `PATCH /api/v1/admin/locations/{id}/category` 提交 `{"location_category":"study"}`。接口返回更新后的地点，重复提交相同值可安全重试，分类变更与操作日志在同一事务提交。无管理权限返回 403，跨校地点返回 404，非法分类返回 422。
+
 | 项目 | 说明 |
 |------|------|
 | 请求方法 | GET |

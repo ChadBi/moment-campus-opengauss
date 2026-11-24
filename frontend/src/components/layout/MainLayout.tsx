@@ -8,14 +8,6 @@ import { FirstUseGuide } from '../FirstUseGuide';
 import { useAuthStore } from '../../store/useAuthStore';
 import { notificationsApi } from '../../services/notifications';
 
-interface MainLayoutProps {
-  categories?: Array<{
-    id: number;
-    name: string;
-    icon: string;
-  }>;
-}
-
 /**
  * PRF-01.2: MainLayout 拉取未读通知数量并通过 Header 显示角标
  *
@@ -25,10 +17,7 @@ interface MainLayoutProps {
  * - 标记已读 / 发布评论触发新通知等场景由各页面自行调用 invalidate
  * - 拉取失败静默处理（角标缺省为 0，不阻塞主流程）
  */
-export const MainLayout: React.FC<MainLayoutProps> = ({
-  categories = [],
-}) => {
-  const [sidebarOpen, setSidebarOpen] = useState(false);
+export const MainLayout: React.FC = () => {
   const user = useAuthStore((s) => s.user);
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
   const location = useLocation();
@@ -58,22 +47,14 @@ export const MainLayout: React.FC<MainLayoutProps> = ({
       {/* UX-01.7: 无障碍跳转链接（键盘 Tab 聚焦时显示） */}
       <SkipLink />
 
-      <Sidebar
-        isOpen={sidebarOpen}
-        onClose={() => setSidebarOpen(false)}
-        categories={categories}
-      />
+      <Sidebar unreadCount={isAuthenticated ? unreadCount : 0} />
 
       <div className="min-w-0 min-h-screen flex flex-col">
-        <Header
-          onMenuClick={() => setSidebarOpen(true)}
-          user={user}
-          notificationCount={isAuthenticated ? unreadCount : 0}
-        />
+        <Header user={user} />
 
         <main
           id="main-content"
-          className="flex-1 px-3 md:px-6 py-3 pb-20 md:pb-6"
+          className="flex-1 px-3 py-3 pb-[calc(4.5rem+env(safe-area-inset-bottom))] md:px-6 md:pb-6"
           tabIndex={-1}
         >
           <div className="max-w-[1680px] mx-auto">
@@ -82,7 +63,7 @@ export const MainLayout: React.FC<MainLayoutProps> = ({
         </main>
       </div>
 
-      <MobileNav />
+      <MobileNav unreadCount={isAuthenticated ? unreadCount : 0} />
 
       {/* ACC-01.4: 三步首用引导（仅未完成引导的登录用户可见） */}
       <FirstUseGuide />

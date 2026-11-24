@@ -1,4 +1,5 @@
 import { api } from './api';
+import type { LocationType } from '../constants/locationTypes';
 
 // A-05: 地点评分/评价/地点知识层（backend/app/api/locations.py 契约对齐）
 
@@ -7,6 +8,7 @@ export interface LocationItem {
   id: number;
   school_id: number;
   name: string;
+  location_category: LocationType;
   description?: string | null;
   latitude: number;
   longitude: number;

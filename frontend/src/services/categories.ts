@@ -1,4 +1,5 @@
 import { api } from './api';
+import type { LocationType } from '../constants/locationTypes';
 
 /**
  * PUB-01.1: 发布表单动态数据来源
@@ -27,6 +28,8 @@ export interface CategoryListItem {
 /** 地点列表项（后端 LocationResponse） */
 export interface LocationListItem {
   id: number;
+  school_id: number;
+  location_category: LocationType;
   name: string;
   latitude: number;
   longitude: number;
@@ -45,6 +48,7 @@ export interface LocationListItem {
 /** 新建地点请求体 */
 export interface CreateLocationRequest {
   name: string;
+  location_category?: LocationType;
   latitude: number;
   longitude: number;
   description?: string;

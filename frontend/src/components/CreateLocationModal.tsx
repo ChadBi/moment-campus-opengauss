@@ -8,8 +8,8 @@ import { VerifyGate } from './VerifyGate';
 import { useCampusStore } from '../store/useCampusStore';
 import { useUIStore } from '../store/useUIStore';
 import { categoriesApi, type CreateLocationRequest, type LocationListItem } from '../services/categories';
-import { LOCATION_TYPE_OPTIONS, type LocationType } from '../constants/locationTypes';
-import { buildLocationDescription } from '../utils/buildLocationDescription';
+import { LOCATION_CATEGORIES, LOCATION_TYPE_OPTIONS, type LocationType } from '../constants/locationTypes';
+import { useId } from 'react';
 
 export interface CreateLocationModalProps {
   isOpen: boolean;
@@ -31,6 +31,7 @@ export const CreateLocationModal: React.FC<CreateLocationModalProps> = ({
   onClose,
   onCreated,
 }) => {
+  const categoryId = useId();
   const [name, setName] = useState(INITIAL_NAME);
   const [type, setType] = useState<LocationType | ''>(INITIAL_TYPE);
   const [description, setDescription] = useState(INITIAL_DESCRIPTION);
@@ -102,7 +103,8 @@ export const CreateLocationModal: React.FC<CreateLocationModalProps> = ({
       name: trimmedName,
       latitude: numLat,
       longitude: numLng,
-      description: buildLocationDescription(type, description),
+      location_category: type || undefined,
+      description: description.trim() || undefined,
     };
 
     try {
@@ -174,18 +176,19 @@ export const CreateLocationModal: React.FC<CreateLocationModalProps> = ({
           />
 
           <div className="w-full">
-            <label className="block text-sm font-medium text-ink mb-1.5 font-sans">
-              场所类型
+            <label htmlFor={categoryId} className="block text-sm font-medium text-ink mb-1.5 font-sans">
+              地点分类
             </label>
             <select
+              id={categoryId}
               value={type}
               onChange={(e) => setType(e.target.value as LocationType | '')}
               className="w-full h-10 px-3.5 bg-paper border border-line rounded-[10px] text-[14px] text-ink transition-[background-color,border-color,box-shadow] duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] focus:outline-none focus:border-lake"
             >
-              <option value="">请选择场所类型</option>
+              <option value="">自动归类</option>
               {LOCATION_TYPE_OPTIONS.map((opt) => (
                 <option key={opt} value={opt}>
-                  {opt}
+                  {LOCATION_CATEGORIES[opt].label}
                 </option>
               ))}
             </select>

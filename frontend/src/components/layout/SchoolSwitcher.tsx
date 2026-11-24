@@ -200,7 +200,7 @@ export const SchoolSwitcher: React.FC = () => {
           }
         }}
         onKeyDown={handleKeyDown}
-        className="h-11 min-w-11 px-3 rounded-[10px] bg-paper border border-line/80 inline-flex items-center gap-1.5 hover:bg-paper-hover transition-colors max-w-[180px] md:max-w-[240px] focus:outline-none focus-visible:ring-2 focus-visible:ring-lake focus-visible:ring-offset-2"
+        className="h-11 min-w-11 px-3 rounded-[10px] bg-lake/5 border border-line/80 inline-flex items-center gap-1.5 hover:bg-paper-hover transition-colors max-w-full md:max-w-[240px] focus:outline-none focus-visible:ring-2 focus-visible:ring-lake focus-visible:ring-offset-2"
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-controls={open ? listboxId : undefined}
@@ -224,7 +224,7 @@ export const SchoolSwitcher: React.FC = () => {
           id={listboxId}
           role="listbox"
           aria-labelledby={triggerId}
-          className="absolute right-0 top-full mt-1 min-w-[240px] max-w-[320px] bg-paper border border-line/80 rounded-[12px] shadow-lg overflow-hidden z-50"
+          className="fixed inset-x-3 top-full mt-1 md:absolute md:left-0 md:right-auto md:min-w-[240px] md:max-w-[320px] bg-paper border border-line/80 rounded-[12px] shadow-lg overflow-hidden z-50"
         >
           <div className="px-3 py-2 border-b border-line/40 text-xs text-ink-muted">
             {loadingSchools ? '加载学校列表…' : '切换学校（按方向键选择，回车确认，Esc 关闭）'}

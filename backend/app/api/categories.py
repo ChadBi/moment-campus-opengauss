@@ -11,6 +11,7 @@ from app.models.location import Location
 from app.models.school import School
 from app.core.tenant import TenantContext, get_tenant_context, check_resource_in_tenant
 from app.core.exceptions import NotFoundException
+from app.core.location_categories import LocationCategory, infer_location_category_v1
 from app.core.permissions import require_campus_verified_or_admin, require_role
 
 router = APIRouter(tags=["分类"])
@@ -28,6 +29,7 @@ class CategoryResponse(BaseModel):
 
 class LocationResponse(BaseModel):
     """地点响应（含评分汇总，供地图/地点页展示）"""
+    school_id: int
     id: int = Field(..., description="地点ID")
     name: str = Field(..., description="地点名称")
     latitude: float = Field(..., description="GCJ-02 纬度")
@@ -36,6 +38,7 @@ class LocationResponse(BaseModel):
     building: Optional[str] = Field(None, description="建筑物")
     floor: Optional[str] = Field(None, description="楼层")
     is_verified: bool = Field(..., description="是否已核验")
+    location_category: LocationCategory = LocationCategory.OTHER
     # 评分汇总（REV-01 冗余列，由 _recalc_location_rating 维护）
     avg_score: float = Field(default=0, description="平均评分（1-5，保留 2 位）")
     rating_count: int = Field(default=0, description="评分人数")
@@ -52,6 +55,7 @@ class LocationCreate(BaseModel):
     building: Optional[str] = Field(None, max_length=100, description="建筑物")
     floor: Optional[str] = Field(None, max_length=10, description="楼层")
     school_id: Optional[int] = Field(None, description="学校ID（已废弃，由租户上下文决定）")
+    location_category: Optional[LocationCategory] = None
 
 
 @router.get("/categories", response_model=List[CategoryResponse])
@@ -120,10 +124,12 @@ async def get_locations(
     return [
         LocationResponse(
             id=loc.id,
+            school_id=loc.school_id,
             name=loc.name,
             latitude=float(loc.latitude),
             longitude=float(loc.longitude),
             description=loc.description,
+            location_category=loc.location_category,
             building=loc.building,
             floor=loc.floor,
             is_verified=loc.is_verified,
@@ -165,6 +171,7 @@ async def create_location(
         latitude=data.latitude,
         longitude=data.longitude,
         description=data.description,
+        location_category=data.location_category or infer_location_category_v1(data.name, data.description),
         building=data.building,
         floor=data.floor,
         is_verified=is_admin,
@@ -175,10 +182,12 @@ async def create_location(
 
     loc_resp = LocationResponse(
         id=location.id,
+        school_id=location.school_id,
         name=location.name,
         latitude=float(location.latitude),
         longitude=float(location.longitude),
         description=location.description,
+        location_category=location.location_category,
         building=location.building,
         floor=location.floor,
         is_verified=location.is_verified,
@@ -200,4 +209,3 @@ async def create_location(
 
 # 注：/templates 接口已随发布主体功能移除（post_templates 表已 drop），
 # 前端 PostForm 的「发布模板」UI 已同步删除。
-

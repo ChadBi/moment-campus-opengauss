@@ -39,6 +39,7 @@ from app.schemas.admin import (
     ReasonTemplate,
     ReasonTemplateResponse,
     LocationAdminResponse,
+    LocationCategoryUpdate,
     ExpirePostsJobRequest,
     JobRunRecordResponse,
     SchoolSettingsResponse,
@@ -968,21 +969,7 @@ async def list_admin_locations(
     result = await db.execute(query.offset(offset).limit(page_size))
     locations = result.scalars().all()
 
-    items = [
-        LocationAdminResponse(
-            id=loc.id,
-            name=loc.name,
-            description=loc.description,
-            latitude=float(loc.latitude),
-            longitude=float(loc.longitude),
-            floor=loc.floor,
-            building=loc.building,
-            post_count=loc.post_count,
-            is_verified=loc.is_verified,
-            created_at=loc.created_at,
-        )
-        for loc in locations
-    ]
+    items = [LocationAdminResponse.model_validate(loc) for loc in locations]
     return PaginatedResponse.create(items, page, page_size, total or 0)
 
 
@@ -1026,18 +1013,46 @@ async def verify_location(
     ))
     await db.commit()
 
-    return LocationAdminResponse(
-        id=loc.id,
-        name=loc.name,
-        description=loc.description,
-        latitude=float(loc.latitude),
-        longitude=float(loc.longitude),
-        floor=loc.floor,
-        building=loc.building,
-        post_count=loc.post_count,
-        is_verified=loc.is_verified,
-        created_at=loc.created_at,
+    return LocationAdminResponse.model_validate(loc)
+
+
+@router.patch(
+    "/admin/locations/{location_id}/category",
+    response_model=LocationAdminResponse,
+    summary="修改地点分类",
+)
+async def update_location_category(
+    location_id: int,
+    data: LocationCategoryUpdate,
+    admin: User = AdminDep,
+    db: AsyncSession = Depends(get_db),
+    tenant: TenantContext = Depends(get_tenant_context),
+):
+    loc = await db.scalar(
+        select(Location)
+        .where(
+            Location.id == location_id,
+            Location.school_id == tenant.school_id,
+            Location.is_deleted == False,
+        )
+        .with_for_update()
     )
+    if loc is None:
+        raise NotFoundException(detail="地点不存在")
+
+    previous = loc.location_category
+    category = data.location_category.value
+    if previous != category:
+        loc.location_category = category
+        db.add(AdminOperationLog(
+            admin_id=admin.id,
+            action="update_location_category",
+            target_type="location",
+            target_id=location_id,
+            detail=json.dumps({"old": previous, "new": category}, ensure_ascii=False),
+        ))
+        await db.commit()
+    return LocationAdminResponse.model_validate(loc)
 
 
 # ============================================================

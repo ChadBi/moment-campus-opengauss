@@ -1,4 +1,5 @@
 import { api } from './api';
+import type { LocationType } from '../constants/locationTypes';
 import type {
   PostImageBrief,
 } from '../types';
@@ -148,6 +149,7 @@ export interface ReasonTemplateResponse {
 /** 地点管理视图 */
 export interface LocationAdmin {
   id: number;
+  location_category: LocationType;
   name: string;
   description: string | null;
   latitude: number;
@@ -628,6 +630,11 @@ export const adminApi = {
     const response = await api.put(`/admin/locations/${id}/verify`, null, {
       params: { is_verified: isVerified },
     });
+    return response.data;
+  },
+
+  updateLocationCategory: async (id: number, category: LocationType): Promise<LocationAdmin> => {
+    const response = await api.patch(`/admin/locations/${id}/category`, { location_category: category });
     return response.data;
   },
 

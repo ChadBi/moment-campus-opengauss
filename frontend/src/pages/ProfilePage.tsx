@@ -583,9 +583,10 @@ const ProfilePage: React.FC = () => {
   };
 
   return (
-    <div className="max-w-2xl mx-auto py-4">
+    <div className="mx-auto max-w-3xl py-3 sm:py-4">
+      <header className="mb-4"><h1 className="font-display text-[24px] font-bold tracking-wide text-lake">我的</h1></header>
       <Card variant="elevated" padding="none" className="mb-4 overflow-hidden">
-        <div className="relative px-6 pt-6 pb-5 bg-gradient-to-br from-lake to-lake-light text-white overflow-hidden">
+        <div className="relative overflow-hidden bg-lake px-4 py-4 text-white sm:px-6">
           <div className="relative flex items-center gap-4">
             <div className="relative group">
               <Avatar
@@ -629,7 +630,7 @@ const ProfilePage: React.FC = () => {
                 />
               ) : (
                 <div className="flex items-center gap-1.5 mt-1">
-                  <h1 className="text-xl font-display font-bold truncate">{userInfo.nickname}</h1>
+                  <h2 className="truncate font-display text-xl font-bold">{userInfo.nickname}</h2>
                   {campusVerifiedForCurrentSchool && <VerifiedBadge />}
                 </div>
               )}

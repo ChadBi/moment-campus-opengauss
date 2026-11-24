@@ -2,6 +2,7 @@ from pydantic import BaseModel, Field, ConfigDict
 from typing import Optional
 from datetime import datetime
 
+from app.core.location_categories import LocationCategory
 from app.schemas.post import UserBrief
 from app.schemas.location_knowledge import LocationFactResponse, LocationSummaryResponse
 
@@ -12,6 +13,7 @@ class LocationResponse(BaseModel):
     school_id: int
     name: str
     description: Optional[str] = None
+    location_category: LocationCategory = LocationCategory.OTHER
     latitude: float
     longitude: float
     floor: Optional[str] = None

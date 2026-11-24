@@ -39,6 +39,7 @@ def _location_response(location: Location) -> LocationResponse:
         school_id=location.school_id,
         name=location.name,
         description=location.description,
+        location_category=location.location_category,
         latitude=float(location.latitude),
         longitude=float(location.longitude),
         floor=location.floor,

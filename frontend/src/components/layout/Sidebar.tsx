@@ -1,102 +1,27 @@
 import React from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { Home, Map, Search, User, Bell, MapPin, X } from 'lucide-react';
+import { campusNavigation, isNavigationActive } from './navigation';
 
-interface SidebarProps {
-  isOpen: boolean;
-  onClose: () => void;
-  categories?: Array<{
-    id: number;
-    name: string;
-    icon: string;
-  }>;
-}
-
-const navItems = [
-  { path: '/map', label: '地图', icon: Map },
-  // /home 为原帖子信息流与话题聚合页（原首页，因地图升级为主页后改叫「帖子」）
-  { path: '/home', label: '帖子', icon: Home },
-  // A-05: 校园地点（设施资料、AI 摘要与评分评价）
-  { path: '/locations', label: '地点', icon: MapPin },
-  { path: '/search', label: '搜索', icon: Search },
-  { path: '/notifications', label: '通知', icon: Bell },
-  { path: '/profile', label: '我的', icon: User },
-];
-
-export const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose }) => {
-  const location = useLocation();
-
+export const Sidebar: React.FC<{ unreadCount: number }> = ({ unreadCount }) => {
+  const { pathname } = useLocation();
   return (
-    <>
-      {isOpen && (
-        <div
-          className="fixed inset-0 bg-ink/40 z-40 md:hidden"
-          onClick={onClose}
-        />
-      )}
-
-      <aside
-        className={`fixed top-0 left-0 h-full w-[72px] bg-lake text-white z-50 flex flex-col items-center py-4 px-2 border-r border-lake-light transform transition-transform duration-300 md:sticky md:top-0 md:h-screen md:translate-x-0 md:z-30 ${
-          isOpen ? 'translate-x-0' : '-translate-x-full'
-        }`}
-      >
-        <div className="relative mb-6">
-          <Link
-            to="/map"
-            onClick={onClose}
-            className="block w-[44px] h-[44px] rounded-[12px] bg-paper grid place-items-center text-lake overflow-hidden relative"
-            aria-label="此刻校园地图主页"
-          >
-            <span
-              className="font-display font-bold leading-none"
-              style={{ fontSize: '22px' }}
-            >
-              此
-            </span>
-          </Link>
-          <button
-            onClick={onClose}
-            className="md:hidden absolute -top-1 -right-1 w-5 h-5 rounded-full bg-white/20 grid place-items-center"
-            aria-label="关闭菜单"
-          >
-            <X size={12} />
-          </button>
-        </div>
-
-        <nav className="w-full grid gap-2">
-          {navItems.map((item) => {
-            const Icon = item.icon;
-            const isActive = location.pathname === item.path;
-            return (
-              <Link
-                key={item.path}
-                to={item.path}
-                onClick={onClose}
-                aria-label={item.label}
-                className={`grid place-items-center gap-0.5 rounded-[10px] min-h-[48px] py-1.5 px-1 transition-colors ${
-                  isActive
-                    ? 'bg-paper text-lake shadow-sm'
-                    : 'text-white/70 hover:bg-white/10 hover:text-white'
-                }`}
-              >
-                <Icon size={20} />
-                <span className="text-[10px]">{item.label}</span>
-              </Link>
-            );
-          })}
-        </nav>
-
-        <div className="flex-1" />
-
-        <Link
-          to="/profile"
-          onClick={onClose}
-          className="w-[36px] h-[36px] rounded-[10px] bg-lamp text-white font-bold grid place-items-center hover:bg-lamp-dark transition-colors"
-          title="个人中心"
-        >
-          我
-        </Link>
-      </aside>
-    </>
+    <aside className="sticky top-0 hidden h-dvh flex-col items-center border-r border-lake-light bg-lake px-2 py-4 text-white md:flex">
+      <Link to="/map" className="mb-6 grid h-11 w-11 place-items-center rounded-[12px] bg-paper font-display text-[22px] font-bold text-lake" aria-label="此刻校园地图主页">此</Link>
+      <nav className="grid w-full gap-2" aria-label="校园导航">
+        {campusNavigation.map(({ path, label, icon: Icon }) => {
+          const active = isNavigationActive(pathname, path);
+          return (
+            <Link key={path} to={path} aria-current={active ? 'page' : undefined}
+              className={`relative grid min-h-12 place-items-center gap-0.5 rounded-[10px] px-1 py-1.5 transition-colors ${active ? 'bg-paper text-lake' : 'text-white/75 hover:bg-white/10 hover:text-white'}`}>
+              <Icon size={20} aria-hidden="true" />
+              <span className="text-[10px]">{label}</span>
+              {path === '/notifications' && unreadCount > 0 && (
+                <span aria-label={`${unreadCount} 条未读`} className="absolute right-1 top-1 rounded-full bg-danger px-1 text-[9px] leading-4 text-white">{Math.min(unreadCount, 99)}</span>
+              )}
+            </Link>
+          );
+        })}
+      </nav>
+    </aside>
   );
 };

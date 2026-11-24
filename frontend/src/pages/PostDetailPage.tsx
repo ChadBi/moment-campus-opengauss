@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { Link, useParams, useNavigate } from 'react-router-dom';
 import { postsApi } from '../services/posts';
 import { commentsApi } from '../services/comments';
 import { interactionsApi } from '../services/interactions';
@@ -440,7 +440,7 @@ const PostDetailPage: React.FC = () => {
   const activeImage = images[activeImageIndex];
 
   return (
-    <div className="max-w-2xl mx-auto py-4">
+    <div className="mx-auto max-w-3xl py-3 sm:py-4">
       <button
         onClick={() => navigate(-1)}
         className="flex items-center gap-1 text-sm text-ink-muted hover:text-lake mb-3"
@@ -449,9 +449,9 @@ const PostDetailPage: React.FC = () => {
       </button>
 
       {/* 长卷主容器 */}
-      <article className="bg-paper rounded-[16px] border border-line/60 shadow-md overflow-hidden">
+      <article className="overflow-hidden rounded-[16px] border border-line bg-paper">
         {/* 标题区 */}
-        <header className="px-6 pt-6 pb-5">
+        <header className="px-4 pb-3 pt-4 sm:px-6 sm:pt-5">
           <div className="flex items-center gap-2 mb-3 flex-wrap">
             <Badge>{post.category?.name || '未分类'}</Badge>
             {post.status && STATUS_BADGE_CONFIG[post.status] && (
@@ -490,30 +490,72 @@ const PostDetailPage: React.FC = () => {
               </div>
               <div className="text-xs text-ink-muted flex items-center gap-1">
                 <MapPin size={11} />
-                {post.location?.name || '未知地点'}
+                {post.location?.id ? <Link to={`/locations/${post.location.id}`} className="text-lake hover:underline">{post.location.name}</Link> : '未知地点'}
               </div>
             </div>
           </div>
         </header>
 
-        {/* 墨线分隔 */}
-        <div className="mx-6 border-t border-ink-divider" />
+        {/* DSC-02.1: 元信息条：有效期倒计时 + 活动时间 + 联系方式 */}
+        <div className="space-y-2 px-4 pb-1 pt-2 sm:px-6">
+          {expireCountdown && (
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
+              <Clock size={14} className={expireCountdown.expired ? 'text-ink-muted' : 'text-[#b89230]'} />
+              <span className="text-ink-muted">有效期：</span>
+              <span className={`font-medium ${expireCountdown.expired ? 'text-ink-muted' : 'text-[#b89230]'}`}>
+                {expireCountdown.text}
+              </span>
+              {post.expire_at && (
+                <span className="text-xs text-ink-muted font-data">
+                  （{formatDateTime(post.expire_at)}）
+                </span>
+              )}
+            </div>
+          )}
+          {/* DSC-02.1: 联系方式仅登录用户可见（后端对游客返回 null） */}
+          {post.contact_info && (
+            <div className="flex items-center gap-2 text-sm">
+              <Phone size={14} className="text-grass" />
+              <span className="text-ink-muted">联系方式：</span>
+              <span className="font-data text-ink break-all">{post.contact_info}</span>
+            </div>
+          )}
+          {!isAuthenticated && (
+            <div className="text-xs text-ink-muted/80 bg-paper-hover rounded-[8px] px-3 py-2 inline-block">
+              登录并完成校园身份认证后可查看联系方式、参与投票与评论
+            </div>
+          )}
+          {isAuthenticated && !campusVerified && (
+            <div className="text-xs text-ink-muted/80 bg-paper-hover rounded-[8px] px-3 py-2 inline-block">
+              {readOnlyOtherSchool
+                ? '当前学校仅支持浏览，请切回注册学校后参与投票、点赞、评论与举报'
+                : '完成校园身份认证后可参与投票、点赞、评论与举报'}
+            </div>
+          )}
+        </div>
+
+        {/* 正文内容 */}
+        <div className="px-4 pb-4 pt-2 sm:px-6">
+          <p className="whitespace-pre-wrap break-words text-[15px] leading-[1.8] text-ink">{post.content}</p>
+        </div>
 
         {/* DSC-02.1: 图片轮播 */}
         {images.length > 0 && (
           <>
-            <div className="px-6 py-4">
+            <div className="px-4 pb-4 sm:px-6">
               <div className="relative rounded-[12px] overflow-hidden border border-line/60 bg-paper-hover">
-                <div className="aspect-[4/3] bg-mist flex items-center justify-center">
+                <div className="flex min-h-16 items-center justify-center bg-mist">
                   {activeImage && !brokenImgUrls.has(activeImage.image_url) ? (
-                    <img
-                      key={activeImage.id}
-                      src={activeImage.image_url}
-                      alt={`${post.title} 图片 ${activeImageIndex + 1}`}
-                      loading="lazy"
-                      onError={() => handleImgError(activeImage.image_url)}
-                      className="w-full h-full object-contain"
-                    />
+                    <a href={activeImage.image_url} target="_blank" rel="noreferrer" className="flex w-full justify-center" aria-label={`打开第 ${activeImageIndex + 1} 张原图`}>
+                      <img
+                        key={activeImage.id}
+                        src={activeImage.image_url}
+                        alt={`${post.title} 图片 ${activeImageIndex + 1}`}
+                        loading="lazy"
+                        onError={() => handleImgError(activeImage.image_url)}
+                        className="max-h-[65dvh] max-w-full object-contain"
+                      />
+                    </a>
                   ) : (
                     <ImageIcon size={40} className="text-ink-muted" />
                   )}
@@ -576,56 +618,8 @@ const PostDetailPage: React.FC = () => {
                 </div>
               )}
             </div>
-            <div className="mx-6 border-t border-ink-divider" />
           </>
         )}
-
-        {/* DSC-02.1: 元信息条：有效期倒计时 + 活动时间 + 联系方式 */}
-        <div className="px-6 py-4 space-y-2.5">
-          {expireCountdown && (
-            <div className="flex items-center gap-2 text-sm">
-              <Clock size={14} className={expireCountdown.expired ? 'text-ink-muted' : 'text-[#b89230]'} />
-              <span className="text-ink-muted">有效期：</span>
-              <span className={`font-medium ${expireCountdown.expired ? 'text-ink-muted' : 'text-[#b89230]'}`}>
-                {expireCountdown.text}
-              </span>
-              {post.expire_at && (
-                <span className="text-xs text-ink-muted font-data">
-                  （{formatDateTime(post.expire_at)}）
-                </span>
-              )}
-            </div>
-          )}
-          {/* DSC-02.1: 联系方式仅登录用户可见（后端对游客返回 null） */}
-          {post.contact_info && (
-            <div className="flex items-center gap-2 text-sm">
-              <Phone size={14} className="text-grass" />
-              <span className="text-ink-muted">联系方式：</span>
-              <span className="font-data text-ink break-all">{post.contact_info}</span>
-            </div>
-          )}
-          {!isAuthenticated && (
-            <div className="text-xs text-ink-muted/80 bg-paper-hover rounded-[8px] px-3 py-2 inline-block">
-              登录并完成校园身份认证后可查看联系方式、参与投票与评论
-            </div>
-          )}
-          {isAuthenticated && !campusVerified && (
-            <div className="text-xs text-ink-muted/80 bg-paper-hover rounded-[8px] px-3 py-2 inline-block">
-              {readOnlyOtherSchool
-                ? '当前学校仅支持浏览，请切回注册学校后参与投票、点赞、评论与举报'
-                : '完成校园身份认证后可参与投票、点赞、评论与举报'}
-            </div>
-          )}
-        </div>
-
-        <div className="mx-6 border-t border-ink-divider" />
-
-        {/* 正文内容 */}
-        <div className="px-6 py-5">
-          <div className="content-paper rounded-[10px] px-5 py-4 -mx-0.5">
-            <p className="text-[15px] text-ink leading-[1.8] whitespace-pre-wrap">{post.content}</p>
-          </div>
-        </div>
 
         {/* 墨线分隔 */}
         <div className="mx-6 border-t border-ink-divider" />

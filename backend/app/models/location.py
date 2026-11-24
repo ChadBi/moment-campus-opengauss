@@ -1,8 +1,14 @@
-from sqlalchemy import BigInteger, String, Boolean, DateTime, Integer, ForeignKey, Index, Numeric
+from sqlalchemy import BigInteger, String, Boolean, CheckConstraint, DateTime, Integer, ForeignKey, Index, Numeric
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from datetime import datetime
 
 from app.database import Base
+from app.core.location_categories import LocationCategory, infer_location_category_v1
+
+
+def _default_location_category(context) -> str:
+    fields = context.get_current_parameters()
+    return infer_location_category_v1(fields["name"], fields.get("description"))
 
 
 class Location(Base):
@@ -12,6 +18,10 @@ class Location(Base):
     school_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("schools.id"), nullable=False, index=True)
     name: Mapped[str] = mapped_column(String(100), nullable=False)
     description: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    location_category: Mapped[str] = mapped_column(
+        String(24), nullable=False, default=_default_location_category,
+        server_default=LocationCategory.OTHER.value,
+    )
     latitude: Mapped[float] = mapped_column(Numeric(10, 7), nullable=False)
     longitude: Mapped[float] = mapped_column(Numeric(10, 7), nullable=False)
     floor: Mapped[str | None] = mapped_column(String(10), nullable=True)
@@ -53,6 +63,10 @@ class Location(Base):
     )
 
     __table_args__ = (
+        CheckConstraint(
+            "location_category IN (" + ", ".join(f"'{category.value}'" for category in LocationCategory) + ")",
+            name="ck_locations_location_category",
+        ),
         Index("idx_location_school", "school_id"),
         Index("idx_location_coords", "latitude", "longitude"),
         Index("idx_location_school_name", "school_id", "name"),

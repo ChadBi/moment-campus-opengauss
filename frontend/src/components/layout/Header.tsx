@@ -1,106 +1,50 @@
 import React from 'react';
-import { Link } from 'react-router-dom';
-import { Bell, Menu, Plus, School } from 'lucide-react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { Plus, Search } from 'lucide-react';
 import { Avatar } from '../ui';
-import { useCampusStore } from '../../store/useCampusStore';
+import { SchoolSwitcher } from './SchoolSwitcher';
 
 interface HeaderProps {
-  onMenuClick?: () => void;
-  user?: {
-    nickname: string;
-    avatar_url?: string;
-  } | null;
-  notificationCount?: number;
+  user?: { nickname: string; avatar_url?: string } | null;
 }
 
-export const Header: React.FC<HeaderProps> = ({
-  onMenuClick,
-  user,
-  notificationCount = 0,
-}) => {
-  const currentSchoolName = useCampusStore((s) => s.currentSchoolName);
+export const Header: React.FC<HeaderProps> = ({ user }) => {
+  const navigate = useNavigate();
+  const onSearchPage = useLocation().pathname === '/search';
 
   return (
-    <header
-      className="sticky top-0 z-30 bg-paper/95 backdrop-blur-sm border-b border-line/60"
-      role="banner"
-    >
-      <div className="max-w-[1680px] mx-auto px-3 md:px-6 py-2.5 md:py-3">
-        <div className="flex items-center justify-between gap-3 md:gap-5">
-          <div className="flex items-center gap-2.5 whitespace-nowrap min-w-0">
-            <h1 className="font-display font-bold text-[20px] md:text-[24px] tracking-wide text-lake leading-none flex-shrink-0">
-              此刻校园
-            </h1>
-            {currentSchoolName && (
-              <div className="hidden sm:inline-flex items-center gap-1 px-2.5 py-1 rounded-[8px] bg-lake/8 text-lake border border-lake/10">
-                <School size={13} aria-hidden="true" />
-                <span className="text-[12px] font-semibold tracking-wide leading-none">
-                  {currentSchoolName}
-                </span>
-              </div>
-            )}
-            <small className="hidden lg:inline text-ink-muted text-xs flex-shrink-0">
-              把会消失的校园经验留下来
-            </small>
-          </div>
-
-          <div className="flex justify-end items-center gap-1 md:gap-1.5">
-            {user && (
-              <Link
-                to="/notifications"
-                className="relative w-10 h-10 rounded-[10px] bg-paper border border-line/80 grid place-items-center hover:bg-paper-hover transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-lake focus-visible:ring-offset-2"
-                aria-label={notificationCount > 0 ? `通知（${notificationCount} 条未读）` : '通知'}
-              >
-                <Bell size={17} className="text-ink-sub" aria-hidden="true" />
-                {notificationCount > 0 && (
-                  <span
-                    className="absolute -top-1 -right-1 min-w-[17px] h-[17px] px-1 bg-danger text-white text-[10px] font-bold rounded-full grid place-items-center"
-                    aria-hidden="true"
-                  >
-                    {notificationCount > 99 ? '99+' : notificationCount}
-                  </span>
-                )}
-              </Link>
-            )}
-
-            <Link
-              to="/publish"
-              className="h-10 px-4 rounded-[10px] bg-lamp text-white font-medium text-sm inline-flex items-center gap-1.5 shadow-lamp hover:bg-lamp-dark transition-colors active:scale-[0.98] focus:outline-none focus-visible:ring-2 focus-visible:ring-lamp focus-visible:ring-offset-2"
-            >
-              <Plus size={17} aria-hidden="true" />
-              <span className="hidden md:inline">发布此刻</span>
+    <header className="sticky top-0 z-30 border-b border-line/60 bg-paper/95 backdrop-blur-sm">
+      <div className="mx-auto grid max-w-[1680px] grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-2 px-3 py-2.5 md:flex md:gap-4 md:px-6 md:py-3">
+        <div className="flex min-w-0 items-center gap-2 md:gap-4">
+          <Link to="/map" className="shrink-0 whitespace-nowrap font-display text-[20px] font-bold leading-none tracking-wide text-lake md:text-[24px]">
+            此刻校园
+          </Link>
+          <div className="min-w-0 border-l border-line pl-2 md:pl-4"><SchoolSwitcher /></div>
+        </div>
+        {!onSearchPage && <form
+          role="search"
+          className="col-span-2 row-start-2 flex h-9 items-center gap-2 rounded-[10px] border border-line bg-mist px-2.5 text-ink-sub focus-within:border-lake md:ml-auto md:w-56"
+          onSubmit={(event) => {
+            event.preventDefault();
+            const value = new FormData(event.currentTarget).get('keyword')?.toString().trim();
+            navigate(value ? '/search?' + new URLSearchParams({ keyword: value }) : '/search');
+          }}
+        >
+          <button type="submit" aria-label="提交搜索" className="grid shrink-0 place-items-center"><Search size={16} /></button>
+          <input name="keyword" aria-label="搜索帖子或地点" placeholder="搜索帖子或地点" className="w-full min-w-0 bg-transparent text-sm outline-none" />
+        </form>}
+        <div className={`col-start-2 row-start-1 flex shrink-0 items-center justify-end gap-1.5 ${onSearchPage ? "md:ml-auto" : ""}`}>
+          <Link to="/publish" aria-label="发布此刻" className="inline-flex h-9 min-w-9 items-center justify-center gap-1.5 rounded-[10px] bg-lamp px-2 text-sm font-medium text-white transition-colors hover:bg-lamp-dark md:h-10 md:px-3">
+            <Plus size={17} aria-hidden="true" />
+            <span className="hidden md:inline">发布此刻</span>
+          </Link>
+          {user ? (
+            <Link to="/profile" aria-label={`个人中心：${user.nickname}`} className="grid h-9 w-9 place-items-center overflow-hidden rounded-[10px] border border-line bg-paper hover:bg-paper-hover">
+              <Avatar src={user.avatar_url} fallback={user.nickname.charAt(0)} size="sm" />
             </Link>
-
-            {user ? (
-              <Link
-                to="/profile"
-                className="w-10 h-10 rounded-[10px] overflow-hidden border border-line/80 bg-paper grid place-items-center hover:bg-paper-hover transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-lake focus-visible:ring-offset-2"
-                aria-label={`个人中心：${user.nickname}`}
-              >
-                <Avatar
-                  src={user.avatar_url}
-                  fallback={user.nickname.charAt(0)}
-                  size="sm"
-                />
-              </Link>
-            ) : (
-              <Link
-                to="/login"
-                className="h-10 px-4 rounded-[10px] bg-lake text-white font-medium text-sm inline-flex items-center hover:bg-lake-dark transition-colors active:scale-[0.98] focus:outline-none focus-visible:ring-2 focus-visible:ring-lake focus-visible:ring-offset-2"
-              >
-                登录
-              </Link>
-            )}
-
-            <button
-              onClick={onMenuClick}
-              className="md:hidden w-10 h-10 rounded-[10px] bg-paper border border-line/80 grid place-items-center hover:bg-paper-hover transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-lake focus-visible:ring-offset-2"
-              aria-label="打开菜单"
-              aria-haspopup="menu"
-            >
-              <Menu size={18} className="text-ink" aria-hidden="true" />
-            </button>
-          </div>
+          ) : (
+            <Link to="/login" className="inline-flex h-9 items-center rounded-[10px] bg-lake px-2.5 text-sm font-medium text-white hover:bg-lake-dark md:px-3">登录</Link>
+          )}
         </div>
       </div>
     </header>

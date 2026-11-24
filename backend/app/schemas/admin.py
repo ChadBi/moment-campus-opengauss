@@ -12,6 +12,7 @@ from pydantic import BaseModel, Field, ConfigDict
 from typing import Optional, List
 from datetime import datetime
 
+from app.core.location_categories import LocationCategory
 from app.schemas.post import PostImageBrief
 
 
@@ -222,6 +223,10 @@ class ReasonTemplateResponse(BaseModel):
 
 
 # ============ ADM-01.6: 地点核验 ============
+class LocationCategoryUpdate(BaseModel):
+    location_category: LocationCategory
+
+
 class LocationAdminResponse(BaseModel):
     """地点管理视图"""
     id: int
@@ -232,6 +237,7 @@ class LocationAdminResponse(BaseModel):
     floor: Optional[str] = None
     building: Optional[str] = None
     post_count: int = 0
+    location_category: LocationCategory = LocationCategory.OTHER
     is_verified: bool
     created_at: datetime
 

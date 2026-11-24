@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { searchApi, type SearchSort, type SearchStatusFilter } from '../services/search';
 import { categoriesApi, type CategoryListItem, type LocationListItem } from '../services/categories';
 import type {
@@ -150,7 +150,7 @@ function formatRecentTime(iso: string): string {
   }
 }
 
-const SearchPage: React.FC = () => {
+const SearchPageContent: React.FC = () => {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const { showToast } = useUIStore();
@@ -373,6 +373,7 @@ const SearchPage: React.FC = () => {
   // ===== 同步 URL 查询参数（深链接支持） =====
   const syncUrlParams = useCallback(() => {
     const next = new URLSearchParams();
+    if (currentSchoolCode) next.set('school', currentSchoolCode);
     if (mode === 'ai') {
       next.set('mode', 'ai');
       const q = aiQuery.trim();
@@ -388,7 +389,7 @@ const SearchPage: React.FC = () => {
       if (sort !== 'latest') next.set('sort', sort);
     }
     setSearchParams(next, { replace: true });
-  }, [mode, aiQuery, keyword, categoryId, locationId, status, dateFrom, dateTo, sort, setSearchParams]);
+  }, [mode, aiQuery, keyword, categoryId, locationId, status, dateFrom, dateTo, sort, currentSchoolCode, setSearchParams]);
 
   // ===== 普通搜索执行 =====
   const doNormalSearch = useCallback(
@@ -587,8 +588,8 @@ const SearchPage: React.FC = () => {
   };
 
   // ===== 跳转到地图并聚焦该帖子 =====
-  const handleOpenInMap = (postId: number) => {
-    navigate(`/map?focus_post_id=${postId}`);
+  const handleOpenInMap = (id: number) => {
+    navigate(`/map?${new URLSearchParams({ ...(currentSchoolCode ? { school: currentSchoolCode } : {}), location: String(id) })}`);
   };
 
   // ===== 热门标签点击 =====
@@ -823,11 +824,18 @@ const SearchPage: React.FC = () => {
     };
   }, [aiIntent, aiEdited, aiOverrides]);
 
+  const submittedKeyword = mode === 'normal' ? searchParams.get('keyword')?.trim().toLowerCase() : undefined;
+  const locationMatches = submittedKeyword ? locations.filter((location) =>
+    (locationId === null || location.id === locationId) &&
+    [location.name, location.description, location.building, location.floor]
+      .some((value) => value?.toLowerCase().includes(submittedKeyword))
+  ).slice(0, 8) : [];
+  const schoolSearch = currentSchoolCode ? '?school=' + encodeURIComponent(currentSchoolCode) : '';
+
   return (
-    <div className="max-w-2xl mx-auto py-4">
+    <div className="mx-auto max-w-3xl py-4">
       <header className="mb-5 px-1">
         <h1 className="font-display font-bold text-[24px] tracking-wide text-lake leading-tight">搜索</h1>
-        <p className="text-ink-muted text-sm mt-1">发现校园生活的每一刻</p>
       </header>
 
       {/* 模式切换 */}
@@ -1388,8 +1396,24 @@ const SearchPage: React.FC = () => {
         </div>
       )}
 
+      {locationMatches.length > 0 && (
+        <section aria-label="匹配的地点" className="mb-4 rounded-[12px] border border-line bg-paper px-4 py-3">
+          <h2 className="mb-1.5 font-semibold text-lake">地点</h2>
+          <ul className="divide-y divide-line/60">
+            {locationMatches.map((location) => (
+              <li key={location.id}>
+                <Link to={`/locations/${location.id}${schoolSearch}`} className="flex flex-wrap items-center gap-2 py-2.5 text-sm text-ink hover:text-lake hover:underline">
+                  <MapPin size={15} className="text-lake" />{location.name}
+                  {location.building && <span className="text-xs text-ink-muted">{location.building}</span>}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
       {/* 空结果 */}
-      {!loading && searched && posts.length === 0 && !error && (
+      {!loading && searched && posts.length === 0 && locationMatches.length === 0 && !error && (
         <div
           className="bg-paper rounded-[16px] border border-line/60 p-10 text-center"
           role="status"
@@ -1531,7 +1555,7 @@ const SearchPage: React.FC = () => {
                         type="button"
                         onClick={(e) => {
                           e.stopPropagation();
-                          handleOpenInMap(post.id);
+                          if (post.location?.id) handleOpenInMap(post.location.id);
                         }}
                         className="flex items-center gap-1 px-2 py-1 rounded text-lake hover:bg-lake/10 transition-colors"
                         aria-label="在地图查看"
@@ -1578,4 +1602,14 @@ const SearchPage: React.FC = () => {
   );
 };
 
-export default SearchPage;
+export default function SearchPage() {
+  const [params] = useSearchParams();
+  const schoolId = useCampusStore((state) => state.currentSchoolId);
+  const schoolCode = useCampusStore((state) => state.currentSchoolCode);
+  const schools = useCampusStore((state) => state.schools);
+  const requestedSchool = params.get('school');
+  if (schoolId === null || (requestedSchool && requestedSchool !== schoolCode && schools.some((school) => school.code === requestedSchool))) {
+    return <Loading text="正在载入学校" />;
+  }
+  return <SearchPageContent key={schoolId} />;
+}

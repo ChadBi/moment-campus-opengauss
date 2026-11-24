@@ -43,9 +43,9 @@ const NotificationsPage: React.FC = () => {
 
   if (!isAuthenticated) {
     return (
-      <div className="max-w-2xl mx-auto py-4">
+      <div className="mx-auto max-w-3xl py-3 sm:py-4">
         <header className="mb-5 px-1">
-          <h1 className="font-display font-bold text-[24px] tracking-wide text-lake leading-tight">通知消息</h1>
+          <h1 className="font-display font-bold text-[24px] tracking-wide text-lake leading-tight">通知</h1>
           <p className="text-ink-muted text-sm mt-1">登录后查看通知消息</p>
         </header>
         <div className="bg-paper rounded-[16px] border border-line/60 p-10 text-center shadow-sm">
@@ -116,10 +116,10 @@ const NotificationsPage: React.FC = () => {
   const unreadCount = notifications.filter(n => !n.is_read).length;
 
   return (
-    <div className="max-w-2xl mx-auto py-4">
-      <div className="flex items-end justify-between mb-5 gap-3 px-1">
+    <div className="mx-auto max-w-3xl py-3 sm:py-4">
+      <header className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="font-display font-bold text-[24px] tracking-wide text-lake leading-tight">通知消息</h1>
+          <h1 className="font-display font-bold text-[24px] tracking-wide text-lake leading-tight">通知</h1>
           <p className="text-ink-muted text-sm mt-1">
             {unreadCount > 0 ? `${unreadCount} 条未读通知` : '暂无未读通知'}
           </p>
@@ -134,7 +134,7 @@ const NotificationsPage: React.FC = () => {
             全部已读
           </Button>
         )}
-      </div>
+      </header>
 
       {loading ? (
         <div className="bg-paper rounded-[16px] border border-line/60">
@@ -157,9 +157,15 @@ const NotificationsPage: React.FC = () => {
           {notifications.map((notification, idx) => (
             <div
               key={notification.id}
-              className={`relative px-5 py-4 cursor-pointer hover:bg-paper-hover transition-colors ${
+              className={`relative cursor-pointer px-3.5 py-3.5 transition-colors hover:bg-paper-hover sm:px-5 ${
                 idx > 0 ? 'border-t border-ink-divider/60' : ''
               } ${!notification.is_read ? 'bg-lake/[0.02]' : ''}`}
+              tabIndex={0}
+              onKeyDown={(event) => {
+                if (event.target !== event.currentTarget || !['Enter', ' '].includes(event.key)) return;
+                event.preventDefault();
+                handleNotificationClick(notification);
+              }}
               onClick={() => handleNotificationClick(notification)}
             >
               {!notification.is_read && (

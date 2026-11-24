@@ -17,6 +17,8 @@ import MapLocationPicker from '../../components/MapLocationPicker';
 import { logger } from '../../utils/logger';
 import { formatShortDateTime as formatDate } from '../../utils/date';
 
+import { LOCATION_CATEGORIES, LOCATION_TYPE_OPTIONS, locationCategory, type LocationType } from '../../constants/locationTypes';
+
 const PAGE_SIZE = 10;
 const FACT_PAGE_SIZE = 5;
 
@@ -161,6 +163,20 @@ const AdminLocationsPage: React.FC = () => {
     }
   };
 
+  const handleCategoryChange = async (loc: LocationAdmin, category: LocationType) => {
+    setActingId(loc.id);
+    try {
+      const updated = await adminApi.updateLocationCategory(loc.id, category);
+      setLocations((items) => items.map((item) => item.id === updated.id ? updated : item));
+      setDetailLocation((item) => item?.id === updated.id ? updated : item);
+      showToast('地点分类已保存', 'success');
+    } catch {
+      showToast('保存地点分类失败，请重试', 'error');
+    } finally {
+      setActingId(null);
+    }
+  };
+
   const columns: Column<LocationAdmin>[] = [
     {
       key: 'name',
@@ -184,6 +200,12 @@ const AdminLocationsPage: React.FC = () => {
           {row.latitude.toFixed(6)}, {row.longitude.toFixed(6)}
         </span>
       ),
+    },
+    {
+      key: 'location_category',
+      title: '分类',
+      width: 104,
+      render: (_, row) => LOCATION_CATEGORIES[locationCategory(row.location_category)].label,
     },
     {
       key: 'post_count',
@@ -516,6 +538,20 @@ const AdminLocationsPage: React.FC = () => {
                   <span className="text-ink text-xs">{formatDate(detailLocation.created_at)}</span>
                 </div>
               </div>
+
+              <label className="flex items-center gap-3 text-sm text-ink">
+                地点分类
+                <select
+                  className="min-h-9 rounded-[8px] border border-line bg-paper px-2"
+                  value={locationCategory(detailLocation.location_category)}
+                  disabled={actingId === detailLocation.id}
+                  onChange={(event) => void handleCategoryChange(detailLocation, event.currentTarget.value as LocationType)}
+                >
+                  {LOCATION_TYPE_OPTIONS.map((category) => (
+                    <option key={category} value={category}>{LOCATION_CATEGORIES[category].label}</option>
+                  ))}
+                </select>
+              </label>
 
               {/* 描述 */}
               {detailLocation.description && (
