@@ -1,10 +1,10 @@
 """Shared location categories and versioned legacy inference."""
 
 import re
-from enum import StrEnum
+from enum import Enum
 
 
-class LocationCategory(StrEnum):
+class LocationCategory(str, Enum):
     STUDY = "study"
     DINING = "dining"
     SPORTS = "sports"
@@ -14,6 +14,9 @@ class LocationCategory(StrEnum):
     SERVICES = "services"
     PUBLIC_SPACE = "public_space"
     OTHER = "other"
+
+    def __str__(self) -> str:
+        return self.value
 
 
 _LEGACY_TYPES_V1 = {
