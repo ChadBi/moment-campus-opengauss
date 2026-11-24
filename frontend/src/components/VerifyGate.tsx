@@ -1,6 +1,7 @@
 import React from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { ShieldCheck, LogIn } from 'lucide-react';
+import { loginLink } from '../utils/returnNavigation';
 import { Card } from './ui/Card';
 import { Button } from './ui/Button';
 import { useAuthStore } from '../store/useAuthStore';
@@ -29,6 +30,7 @@ export const VerifyGate: React.FC<VerifyGateProps> = ({
   compact = false,
 }) => {
   const navigate = useNavigate();
+  const location = useLocation();
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
   const user = useAuthStore((s) => s.user);
   const currentSchoolId = useCampusStore((s) => s.currentSchoolId);
@@ -50,7 +52,7 @@ export const VerifyGate: React.FC<VerifyGateProps> = ({
         <Button
           variant="text"
           size="sm"
-          onClick={() => navigate(isAuthenticated ? '/profile' : '/login?redirect=/profile')}
+          onClick={() => navigate(isAuthenticated ? (readOnlyOtherSchool ? '/profile#campus' : '/profile#verification') : loginLink(location))}
           icon={isAuthenticated ? undefined : <LogIn size={12} />}
         >
           {isAuthenticated ? (readOnlyOtherSchool ? '切换学校' : '去认证') : '去登录'}
@@ -74,7 +76,7 @@ export const VerifyGate: React.FC<VerifyGateProps> = ({
       <p className="text-sm text-ink-sub mb-6">{gateMessage}</p>
       <Button
         variant="primary"
-        onClick={() => navigate(isAuthenticated ? '/profile' : '/login?redirect=/profile')}
+        onClick={() => navigate(isAuthenticated ? (readOnlyOtherSchool ? '/profile#campus' : '/profile#verification') : loginLink(location))}
         icon={isAuthenticated ? undefined : <LogIn size={16} />}
       >
         {isAuthenticated ? (readOnlyOtherSchool ? '切换学校' : '前往个人中心认证') : '去登录'}

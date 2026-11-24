@@ -604,8 +604,8 @@ export const adminApi = {
   },
 
   // -------- ADM-01.2: 审核详情（管理专用接口） --------
-  getAdminPostDetail: async (id: number): Promise<AdminPostDetail> => {
-    const response = await api.get<AdminPostDetail>(`/admin/posts/${id}`);
+  getAdminPostDetail: async (id: number, signal?: AbortSignal): Promise<AdminPostDetail> => {
+    const response = await api.get<AdminPostDetail>(`/admin/posts/${id}`, { signal });
     return response.data;
   },
 

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { Card } from '../../components/ui/Card';
 import { Button } from '../../components/ui/Button';
 import { Badge } from '../../components/ui/Badge';
@@ -32,6 +32,9 @@ const AdminReviewPage: React.FC = () => {
   // 审核详情弹窗（ADM-01.2：管理专用接口）
   const [detail, setDetail] = useState<AdminPostDetail | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
+  const detailRequest = useRef<AbortController | null>(null);
+
+  useEffect(() => () => detailRequest.current?.abort(), []);
 
   // 原因模板（ADM-01.3）
   const [approveTemplates, setApproveTemplates] = useState<ReasonTemplate[]>([]);
@@ -78,16 +81,32 @@ const AdminReviewPage: React.FC = () => {
   }, []);
 
   /** 打开审核详情（管理专用接口，pending 帖子公开详情不可见） */
+  const closeDetail = () => {
+    detailRequest.current?.abort();
+    detailRequest.current = null;
+    setDetail(null);
+    setDetailLoading(false);
+  };
+
   const openDetail = async (postId: number) => {
+    detailRequest.current?.abort();
+    const request = new AbortController();
+    detailRequest.current = request;
+    setDetail(null);
     setDetailLoading(true);
     try {
-      const data = await adminApi.getAdminPostDetail(postId);
-      setDetail(data);
+      const data = await adminApi.getAdminPostDetail(postId, request.signal);
+      if (!request.signal.aborted) setDetail(data);
     } catch (error) {
-      logger.error('加载审核详情失败:', error);
-      setToast({ message: '加载审核详情失败', type: 'error' });
+      if (!request.signal.aborted) {
+        logger.error('加载审核详情失败:', error);
+        setToast({ message: '加载审核详情失败', type: 'error' });
+      }
     } finally {
-      setDetailLoading(false);
+      if (detailRequest.current === request) {
+        detailRequest.current = null;
+        setDetailLoading(false);
+      }
     }
   };
 
@@ -293,7 +312,7 @@ const AdminReviewPage: React.FC = () => {
       {/* ADM-01.2: 审核详情弹窗（管理专用接口） */}
       <Modal
         isOpen={detail !== null || detailLoading}
-        onClose={() => setDetail(null)}
+        onClose={closeDetail}
         title="审核详情"
         size="lg"
       >

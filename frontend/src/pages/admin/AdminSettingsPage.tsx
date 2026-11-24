@@ -1,3 +1,4 @@
+import { useConfirmation } from '../../components/ui/useConfirmation';
 import React, { useCallback, useEffect, useState } from 'react';
 import { Card } from '../../components/ui/Card';
 import { Button } from '../../components/ui/Button';
@@ -17,6 +18,7 @@ import { logger } from '../../utils/logger';
  * - 修改后端记录审计日志（old/new/operator），前端不参与存储
  */
 const AdminSettingsPage: React.FC = () => {
+  const { confirm, confirmationDialog } = useConfirmation();
   const showToast = useUIStore((s) => s.showToast);
 
   const [settings, setSettings] = useState<SchoolSettings | null>(null);
@@ -166,9 +168,9 @@ const AdminSettingsPage: React.FC = () => {
   };
 
   /** 重置为最近一次从后端拉取的值（不写后端） */
-  const handleReset = () => {
+  const handleReset = async () => {
     if (!settings) return;
-    if (!window.confirm('确定放弃当前未保存的修改吗？')) return;
+    if (!await confirm('确定放弃当前未保存的修改吗？')) return;
     setSiteName(settings.site_name ?? '');
     setDescription(settings.description ?? '');
     setRequireReview(settings.require_review);
@@ -526,6 +528,7 @@ const AdminSettingsPage: React.FC = () => {
           </Button>
         </div>
       </div>
+      {confirmationDialog}
     </div>
   );
 };

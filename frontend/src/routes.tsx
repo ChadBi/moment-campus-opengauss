@@ -5,19 +5,7 @@ import { Loading } from './components/ui';
 import { useAuthStore } from './store/useAuthStore';
 import { useSchoolSync } from './hooks/useSchoolSync';
 
-// ACC-01.1: 保留当前路径作为登录后回跳目标
-// 排除登录/注册等公开页面，避免出现 redirect=/login 的循环
-function buildLoginRedirect(): string {
-  const loc = window.location;
-  const currentPath = loc.pathname;
-  const PUBLIC_PATHS = ['/login', '/register'];
-  if (PUBLIC_PATHS.includes(currentPath)) {
-    return '/login';
-  }
-  const params = new URLSearchParams(loc.search);
-  params.set('redirect', currentPath + loc.search);
-  return `/login?${params.toString()}`;
-}
+import { loginLink } from './utils/returnNavigation';
 
 // Lazy load pages
 const loadHomePage = () => import('./pages/HomePage');
@@ -48,6 +36,7 @@ const NotificationsPage = lazy(loadNotificationsPage);
 const LoginPage = lazy(loadLoginPage);
 const RegisterPage = lazy(loadRegisterPage);
 const NotFoundPage = lazy(loadNotFoundPage);
+const ForgotPasswordPage = lazy(() => import('./pages/ForgotPasswordPage'));
 const TopicListPage = lazy(loadTopicListPage);
 const TopicDetailPage = lazy(loadTopicDetailPage);
 const LocationPage = lazy(loadLocationPage);
@@ -140,13 +129,14 @@ const ProtectedRoute: React.FC<{ children: React.ReactNode; requireAdmin?: boole
   // 同时检查 isAuthenticated 和 accessToken，防止 zustand persist 残留状态
   // （isAuthenticated=true 但 accessToken 已过期/被清空时仍跳转登录）
   const { isAuthenticated, accessToken, user } = useAuthStore();
+  const location = useLocation();
 
   // 增强检查：确保 accessToken 不为 null/undefined/空字符串
   const hasValidToken = !!accessToken && accessToken.trim().length > 0;
 
   if (!isAuthenticated || !hasValidToken) {
     // ACC-01.1: 记录回跳目标，登录后返回原页面
-    return <Navigate to={buildLoginRedirect()} replace />;
+    return <Navigate to={loginLink(location)} replace />;
   }
 
   if (requireAdmin && user?.role !== 'admin' && user?.role !== 'super_admin') {
@@ -226,6 +216,7 @@ const AnimatedRoutes: React.FC = () => {
         {/* Public Routes */}
         <Route path="/login" element={<LoginPage />} />
         <Route path="/register" element={<RegisterPage />} />
+        <Route path="/forgot-password" element={<ForgotPasswordPage />} />
         <Route path="/" element={<HomeMapRedirect />} />
         {/* Protected Routes with MainLayout */}
         <Route element={<MainLayout />}>
@@ -288,7 +279,7 @@ const AnimatedRoutes: React.FC = () => {
           <Route path="locations" element={<AdminLocationsPage />} />
           {/* TOPIC-01.2: 专题管理（CRUD/排序/上下线/编排，仅 admin 及以上） */}
           <Route path="topics" element={<AdminTopicsPage />} />
-          <Route path="jobs" element={<AdminJobsPage />} />
+          <Route path="jobs" element={<ProtectedRoute requireSuperAdmin><AdminJobsPage /></ProtectedRoute>} />
           <Route path="logs" element={<AdminLogsPage />} />
           <Route path="settings" element={<AdminSettingsPage />} />
           <Route path="usage" element={<UsagePage />} />

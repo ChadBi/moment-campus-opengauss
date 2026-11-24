@@ -365,7 +365,7 @@ const PlatformSchoolsPage: React.FC = () => {
       {schools && schools.items.length > 0 ? (
         <Card variant="outlined" padding="none">
           <div className="overflow-x-auto">
-            <table className="w-full text-sm">
+            <table className="admin-action-table w-full text-sm" role="table">
               <thead>
                 <tr className="text-left text-ink-muted border-b border-line">
                   <th className="py-3 px-4 font-medium">学校</th>
@@ -382,7 +382,7 @@ const PlatformSchoolsPage: React.FC = () => {
                     key={school.id}
                     className="border-b border-line/50 last:border-b-0 hover:bg-paper-hover/50"
                   >
-                    <td className="py-3 px-4">
+                    <td className="py-3 px-4"><span className="admin-cell-label" aria-hidden="true">学校</span>
                       <div className="flex items-center gap-2">
                         <div className="w-8 h-8 rounded-md bg-lake/10 grid place-items-center text-lake">
                           <SchoolIcon size={16} />
@@ -397,20 +397,20 @@ const PlatformSchoolsPage: React.FC = () => {
                         </div>
                       </div>
                     </td>
-                    <td className="py-3 px-4">
+                    <td className="py-3 px-4"><span className="admin-cell-label" aria-hidden="true">状态</span>
                       <Badge
                         variant={school.is_active ? 'success' : 'danger'}
                       >
                         {school.is_active ? '启用' : '暂停'}
                       </Badge>
                     </td>
-                    <td className="py-3 px-4 text-ink-sub">
+                    <td className="py-3 px-4 text-ink-sub"><span className="admin-cell-label" aria-hidden="true">成员</span>
                       {school.member_count}
                     </td>
-                    <td className="py-3 px-4 text-ink-sub">
+                    <td className="py-3 px-4 text-ink-sub"><span className="admin-cell-label" aria-hidden="true">内容</span>
                       {school.post_count}
                     </td>
-                    <td className="py-3 px-4">
+                    <td className="py-3 px-4"><span className="admin-cell-label" aria-hidden="true">套餐</span>
                       {school.subscription_plan_code ? (
                         <div className="flex flex-col gap-0.5">
                           <Badge variant="info">
@@ -424,7 +424,7 @@ const PlatformSchoolsPage: React.FC = () => {
                         <span className="text-xs text-ink-muted">未开通</span>
                       )}
                     </td>
-                    <td className="py-3 px-4">
+                    <td data-table-actions className="py-3 px-4"><span className="admin-cell-label" aria-hidden="true">操作</span>
                       <div className="flex items-center gap-1 flex-wrap">
                         <Button
                           variant="text"

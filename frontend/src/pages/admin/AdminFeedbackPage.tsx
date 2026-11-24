@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { Card } from '../../components/ui/Card';
 import { Button } from '../../components/ui/Button';
+import { Modal } from '../../components/ui/Modal';
 import { Badge } from '../../components/ui/Badge';
 import { Table, Pagination, type Column } from '../../components/ui/Table';
 import { adminApi, type FeedbackItem, type FeedbackUpdateRequest } from '../../services/admin';
@@ -141,16 +142,6 @@ const AdminFeedbackPage: React.FC = () => {
       width: 100,
       nowrap: true,
       render: (_, row) => {
-        if (processingId === row.id) {
-          return (
-            <button
-              onClick={closeProcessPanel}
-              className="text-sm text-ink-muted hover:text-ink"
-            >
-              收起
-            </button>
-          );
-        }
         return (
           <Button size="sm" variant="primary" onClick={() => openProcessPanel(row)}>
             处理
@@ -215,93 +206,81 @@ const AdminFeedbackPage: React.FC = () => {
         />
       )}
 
-      {/* 处理面板（内联展开） */}
       {processingFeedback && (
-        <Card variant="outlined" padding="md">
-          <div className="space-y-3">
-            <div className="flex items-center justify-between">
-              <h3 className="font-semibold text-ink">
-                处理反馈 #{processingFeedback.id}
-              </h3>
-              <button
-                onClick={closeProcessPanel}
-                className="text-ink-muted hover:text-ink"
-              >
-                收起
-              </button>
-            </div>
-
-            {/* 反馈摘要 */}
-            <div className="bg-mist/50 rounded-md p-3 text-sm">
-              <p className="text-ink">
-                <span className="text-ink-muted">反馈人：</span>
-                {processingFeedback.user_name || `#${processingFeedback.user_id}`}
-              </p>
-              <p className="text-ink mt-1">
-                <span className="text-ink-muted">类型：</span>
-                {FEEDBACK_TYPE_LABELS[processingFeedback.feedback_type] || processingFeedback.feedback_type}
-                {processingFeedback.contact ? ` · 联系方式：${processingFeedback.contact}` : ''}
-              </p>
-              <p className="text-ink mt-1">
-                <span className="text-ink-muted">内容：</span>
-                {processingFeedback.content}
-              </p>
-            </div>
-
-            {/* 状态选择 */}
-            <div>
-              <label className="block text-sm font-medium text-ink mb-2">更新状态</label>
-              <div className="grid grid-cols-3 gap-2">
-                {([
-                  { value: 'open', label: '待处理' },
-                  { value: 'in_review', label: '处理中' },
-                  { value: 'resolved', label: '已解决' },
-                ] as Array<{ value: FeedbackUpdateRequest['status']; label: string }>).map((opt) => (
-                  <button
-                    key={opt.value}
-                    onClick={() => setNewStatus(opt.value)}
-                    className={`p-2.5 rounded-md border text-center text-sm transition-all ${
-                      newStatus === opt.value
-                        ? 'border-lake bg-lake/5 ring-1 ring-lake/30 font-medium text-ink'
-                        : 'border-line hover:border-lake/40 bg-paper text-ink-sub'
-                    }`}
-                  >
-                    {opt.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {/* 处理备注 */}
-            <div>
-              <label className="block text-sm font-medium text-ink mb-2">
-                处理备注（可选）
-              </label>
-              <textarea
-                value={remark}
-                onChange={(e) => setRemark(e.target.value)}
-                placeholder="请输入处理备注（可选，将展示给用户）"
-                rows={3}
-                className="w-full px-3 py-2 border border-line rounded-md text-sm text-ink bg-paper focus:outline-none focus:ring-2 focus:ring-lake/30 focus:border-lake resize-none"
-              />
-            </div>
-
-            {/* 操作按钮 */}
-            <div className="flex items-center justify-end gap-2">
-              <Button size="sm" variant="text" onClick={closeProcessPanel}>
-                取消
-              </Button>
-              <Button
-                size="sm"
-                variant="primary"
-                onClick={() => handleSubmit(processingFeedback.id)}
-                loading={submitting}
-              >
+        <Modal
+          isOpen
+          onClose={closeProcessPanel}
+          title={`处理反馈 #${processingFeedback.id}`}
+          closeDisabled={submitting}
+          size="lg"
+          footer={
+            <div className="flex justify-end gap-2">
+              <Button variant="secondary" onClick={closeProcessPanel} disabled={submitting}>取消</Button>
+              <Button onClick={() => void handleSubmit(processingFeedback.id)} loading={submitting}>
                 确认更新
               </Button>
             </div>
+          }
+        >
+          <div className="space-y-3">
+          {/* 反馈摘要 */}
+          <div className="break-words rounded-md bg-mist/50 p-3 text-sm">
+            <p className="text-ink">
+              <span className="text-ink-muted">反馈人：</span>
+              {processingFeedback.user_name || `#${processingFeedback.user_id}`}
+            </p>
+            <p className="text-ink mt-1">
+              <span className="text-ink-muted">类型：</span>
+              {FEEDBACK_TYPE_LABELS[processingFeedback.feedback_type] || processingFeedback.feedback_type}
+              {processingFeedback.contact ? ` · 联系方式：${processingFeedback.contact}` : ''}
+            </p>
+            <p className="text-ink mt-1">
+              <span className="text-ink-muted">内容：</span>
+              {processingFeedback.content}
+            </p>
           </div>
-        </Card>
+
+          {/* 状态选择 */}
+          <div>
+            <label className="block text-sm font-medium text-ink mb-2">更新状态</label>
+            <div className="grid grid-cols-3 gap-2">
+              {([
+                { value: 'open', label: '待处理' },
+                { value: 'in_review', label: '处理中' },
+                { value: 'resolved', label: '已解决' },
+              ] as Array<{ value: FeedbackUpdateRequest['status']; label: string }>).map((opt) => (
+                <button
+                  key={opt.value}
+                  aria-pressed={newStatus === opt.value}
+                  onClick={() => setNewStatus(opt.value)}
+                  className={`p-2.5 rounded-md border text-center text-sm transition-all ${
+                    newStatus === opt.value
+                      ? 'border-lake bg-lake/5 ring-1 ring-lake/30 font-medium text-ink'
+                      : 'border-line hover:border-lake/40 bg-paper text-ink-sub'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* 处理备注 */}
+          <div>
+            <label htmlFor="feedback-remark" className="block text-sm font-medium text-ink mb-2">
+              处理备注（可选）
+            </label>
+            <textarea
+              id="feedback-remark"
+              value={remark}
+              onChange={(e) => setRemark(e.target.value)}
+              placeholder="请输入处理备注（可选，将展示给用户）"
+              rows={3}
+              className="w-full px-3 py-2 border border-line rounded-md text-sm text-ink bg-paper focus:outline-none focus:ring-2 focus:ring-lake/30 focus:border-lake resize-none"
+            />
+          </div>
+          </div>
+        </Modal>
       )}
 
       {/* 分页 */}

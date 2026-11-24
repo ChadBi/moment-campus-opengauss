@@ -32,48 +32,71 @@ import {
   Building2,
 } from 'lucide-react';
 
-/** 简易 CSV 解析（支持引号包裹与逗号转义） */
-const parseCSV = (text: string): Array<Record<string, string>> => {
-  const lines = text.replace(/\r\n/g, '\n').replace(/\r/g, '\n').split('\n');
-  if (lines.length < 2) return [];
-  const headers = parseCSVLine(lines[0]);
-  const rows: Array<Record<string, string>> = [];
-  for (let i = 1; i < lines.length; i++) {
-    const line = lines[i].trim();
-    if (!line) continue;
-    const values = parseCSVLine(line);
-    const row: Record<string, string> = {};
-    headers.forEach((h, idx) => {
-      row[h] = values[idx] || '';
-    });
-    rows.push(row);
-  }
-  return rows;
-};
+type CSVRecord = { values: string[]; line: number };
 
-const parseCSVLine = (line: string): string[] => {
-  const result: string[] = [];
-  let current = '';
-  let inQuotes = false;
-  for (let i = 0; i < line.length; i++) {
-    const ch = line[i];
-    if (ch === '"') {
-      if (inQuotes && line[i + 1] === '"') {
-        current += '"';
-        i++;
+/** 以完整记录为边界解析 CSV，保留引号内的逗号、换行和转义引号。 */
+function parseCSV(text: string): { rows: Record<string, string>[]; sourceLines: number[] } {
+  const input = text.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n');
+  const records: CSVRecord[] = [];
+  let values: string[] = [];
+  let value = '';
+  let state: 'plain' | 'quoted' | 'closed' = 'plain';
+  let line = 1;
+  let recordLine = 1;
+
+  const finishField = () => {
+    values.push(value);
+    value = '';
+    state = 'plain';
+  };
+
+  const finishRecord = () => {
+    finishField();
+    if (values.some((field) => field.trim())) records.push({ values, line: recordLine });
+    values = [];
+  };
+
+  for (let i = 0; i < input.length; i++) {
+    const char = input[i];
+    if (state === 'quoted') {
+      if (char === '"' && input[i + 1] === '"') {
+        value += '"';
+        i += 1;
+      } else if (char === '"') {
+        state = 'closed';
       } else {
-        inQuotes = !inQuotes;
+        value += char;
+        if (char === '\n') line += 1;
       }
-    } else if (ch === ',' && !inQuotes) {
-      result.push(current);
-      current = '';
-    } else {
-      current += ch;
+    } else if (char === ',') {
+      finishField();
+    } else if (char === '\n') {
+      finishRecord();
+      line += 1;
+      recordLine = line;
+    } else if (char === '"' && state === 'plain' && !value.trim()) {
+      value = '';
+      state = 'quoted';
+    } else if (state === 'closed' ? !/^[ \t]$/.test(char) : char === '"') {
+      throw new Error(`第 ${line} 行的引号或分隔符格式不正确`);
+    } else if (state === 'plain') {
+      value += char;
     }
   }
-  result.push(current);
-  return result;
-};
+  if (state === 'quoted') throw new Error(`第 ${recordLine} 行开始的记录缺少结束引号`);
+  finishRecord();
+
+  const [header, ...data] = records;
+  const headers = header?.values.map((name) => name.trim()) ?? [];
+  if (headers.some((name) => !name) || new Set(headers).size !== headers.length) {
+    throw new Error('CSV 表头不能留空或包含重复列名');
+  }
+  const rows = data.map((record) => {
+    if (record.values.length > headers.length) throw new Error(`第 ${record.line} 行的字段数超过表头`);
+    return Object.fromEntries(headers.map((name, index) => [name, record.values[index] ?? '']));
+  });
+  return { rows, sourceLines: data.map((record) => record.line) };
+}
 
 /** 将 CSV 行的字符串值转为后端期望的类型 */
 const normalizeRows = (
@@ -119,6 +142,7 @@ const SchoolImportPage: React.FC = () => {
 
   // 文件/数据
   const [fileName, setFileName] = useState<string>('');
+  const [sourceLines, setSourceLines] = useState<number[]>([]);
   const [rawRows, setRawRows] = useState<Array<Record<string, unknown>>>([]);
   const [parsing, setParsing] = useState(false);
 
@@ -190,18 +214,23 @@ const SchoolImportPage: React.FC = () => {
   ) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    e.currentTarget.value = '';
     setParsing(true);
+    setFileName('');
+    setRawRows([]);
+    setSourceLines([]);
     setPreviewResult(null);
     setCommitResult(null);
     try {
       const text = await file.text();
-      const csvRows = parseCSV(text);
+      const { rows: csvRows, sourceLines: lines } = parseCSV(text);
       if (csvRows.length === 0) {
         showToast('CSV 文件为空或格式错误', 'error');
         return;
       }
       const normalized = normalizeRows(csvRows);
       setRawRows(normalized);
+      setSourceLines(lines);
       setFileName(file.name);
       showToast(`已解析 ${normalized.length} 行数据`, 'success');
     } catch (err) {
@@ -356,7 +385,7 @@ const SchoolImportPage: React.FC = () => {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="min-w-0 space-y-5 sm:space-y-6">
       {/* 页面标题 */}
       <div className="flex items-center justify-between">
         <div>
@@ -368,6 +397,7 @@ const SchoolImportPage: React.FC = () => {
         <Button
           variant="secondary"
           size="sm"
+          className="shrink-0 whitespace-nowrap"
           icon={<Download size={14} />}
           onClick={handleDownloadTemplate}
         >
@@ -377,7 +407,7 @@ const SchoolImportPage: React.FC = () => {
 
       {/* 步骤 1：选择/创建学校 */}
       <Card variant="outlined" padding="md">
-        <div className="flex items-center justify-between mb-3">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <span className="w-6 h-6 rounded-full bg-lake text-paper text-sm font-bold grid place-items-center">
               1
@@ -397,12 +427,14 @@ const SchoolImportPage: React.FC = () => {
           <>
             <select
               value={selectedSchoolId ?? ''}
-              onChange={(e) =>
-                setSelectedSchoolId(
-                  e.target.value ? parseInt(e.target.value, 10) : null
-                )
-              }
-              className="select-nice md:w-80"
+              aria-label="目标学校"
+              disabled={submitting}
+              onChange={(event) => {
+                setSelectedSchoolId(event.currentTarget.value ? Number(event.currentTarget.value) : null);
+                setPreviewResult(null);
+                setCommitResult(null);
+              }}
+              className="select-nice w-full max-w-full md:w-80"
             >
               <option value="">请选择学校</option>
               {schools.items.map((s) => (
@@ -432,21 +464,21 @@ const SchoolImportPage: React.FC = () => {
           <h2 className="text-base font-semibold text-ink">上传 CSV 文件</h2>
         </div>
         <div className="flex items-center gap-3 flex-wrap">
-          <label className="inline-flex items-center gap-2 h-10 px-5 bg-paper-hover text-lake rounded-[10px] text-sm font-medium cursor-pointer hover:bg-line transition-colors">
-            <Upload size={16} />
+          <label className="inline-flex items-center gap-2 h-10 px-5 bg-paper-hover text-lake rounded-[10px] text-sm font-medium cursor-pointer transition-colors hover:bg-line focus-within:outline focus-within:outline-2 focus-within:outline-lake has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-50">
+            <Upload size={16} aria-hidden="true" />
             <span>选择文件</span>
             <input
               type="file"
               accept=".csv,text/csv"
-              className="hidden"
+              className="sr-only"
               onChange={handleFileUpload}
-              disabled={parsing}
+              disabled={parsing || submitting}
             />
           </label>
           {fileName && (
             <div className="flex items-center gap-2 text-sm text-ink-sub">
               <FileText size={16} className="text-lake" />
-              <span>{fileName}</span>
+              <span className="min-w-0 break-all">{fileName}</span>
               <Badge variant="info">{rawRows.length} 行</Badge>
               <button
                 onClick={handleReset}
@@ -463,15 +495,18 @@ const SchoolImportPage: React.FC = () => {
             </div>
           )}
         </div>
-        <p className="text-xs text-ink-muted mt-2">
-          CSV 首行须为表头：type,name,description,latitude,longitude,floor,building,title,content,category_code,post_type_code,location_ref,expire_at,is_anonymous,contact_info
-          ；latitude/longitude 必须使用 GCJ-02（高德坐标）。
+        <p className="mt-2 text-xs leading-relaxed text-ink-muted">
+          请使用下载模板的表头。经纬度使用 GCJ-02（高德坐标）。
         </p>
+        <details className="mt-2 text-xs text-ink-sub">
+          <summary className="min-h-8 cursor-pointer py-1.5 text-lake">查看 CSV 字段</summary>
+          <code className="block break-words [overflow-wrap:anywhere]">type, name, description, latitude, longitude, floor, building, title, content, category_code, post_type_code, location_ref, expire_at, is_anonymous, contact_info</code>
+        </details>
       </Card>
 
       {/* 步骤 3：预览 */}
       <Card variant="outlined" padding="md">
-        <div className="flex items-center justify-between mb-3">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <span className="w-6 h-6 rounded-full bg-lake text-paper text-sm font-bold grid place-items-center">
               3
@@ -551,15 +586,15 @@ const SchoolImportPage: React.FC = () => {
                   {previewResult.errors.map((err: ImportRowError, idx) => (
                     <div
                       key={idx}
-                      className="flex items-center gap-2 text-xs p-2 rounded-lg bg-danger/5"
+                      className="flex flex-wrap items-center gap-2 break-words rounded-lg bg-danger/5 p-2 text-xs"
                     >
                       <Badge variant="danger" className="shrink-0">
-                        行 {err.row_index}
+                        第 {sourceLines[err.row_index - 1] ?? err.row_index} 行
                       </Badge>
                       <span className="text-ink font-medium">
                         {err.field}
                       </span>
-                      <span className="text-ink-muted">{err.message}</span>
+                      <span className="text-ink-muted">{err.message.replace(/^行\s+\d+[：:]\s*/, '')}</span>
                     </div>
                   ))}
                 </div>
@@ -573,7 +608,7 @@ const SchoolImportPage: React.FC = () => {
                   <MapPin size={16} className="text-lake" />
                   地点预览（{previewResult.locations.length}）
                 </h4>
-                <div className="max-h-40 overflow-y-auto">
+                <div className="max-h-40 max-w-full overflow-auto" tabIndex={0} aria-label="地点预览表格">
                   <table className="w-full text-xs">
                     <thead className="text-ink-muted">
                       <tr className="border-b border-line">
@@ -623,7 +658,7 @@ const SchoolImportPage: React.FC = () => {
                       className="flex items-center gap-2 text-xs p-2 rounded-lg bg-paper-hover"
                     >
                       <Badge variant="info" className="shrink-0">
-                        行 {post.row_index}
+                        第 {sourceLines[post.row_index - 1] ?? post.row_index} 行
                       </Badge>
                       <span className="text-ink font-medium truncate">
                         {post.title}
@@ -646,7 +681,7 @@ const SchoolImportPage: React.FC = () => {
 
       {/* 步骤 4：提交 */}
       <Card variant="outlined" padding="md">
-        <div className="flex items-center justify-between mb-3">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <span className="w-6 h-6 rounded-full bg-lake text-paper text-sm font-bold grid place-items-center">
               4

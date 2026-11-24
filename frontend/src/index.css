@@ -363,3 +363,95 @@ img {
 .maplibregl-canvas-container * {
   transition: none !important;
 }
+
+/* 操作表格在窄屏保留同一套行按钮和选择状态。 */
+.admin-cell-label {
+  display: none;
+}
+
+@media (max-width: 1023px) {
+  html:has([data-admin-drawer-open]) {
+    overflow: hidden;
+  }
+}
+
+@media (max-width: 767px) {
+  .admin-action-table,
+  .admin-action-table > thead,
+  .admin-action-table > tbody {
+    display: block;
+  }
+
+  .admin-action-table > thead > tr {
+    display: block;
+    border-width: 0;
+  }
+
+  .admin-action-table > thead th:not([data-table-selection]) {
+    position: absolute;
+    width: 1px !important;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    padding: 0;
+  }
+
+  .admin-action-table > thead th[data-table-selection] {
+    display: block;
+    width: auto;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .admin-action-table > tbody > tr {
+    display: grid;
+    position: relative;
+    gap: 0.35rem;
+    padding: 0.75rem;
+  }
+
+  .admin-action-table > tbody > tr > td {
+    display: grid;
+    grid-template-columns: minmax(4rem, 26%) minmax(0, 1fr);
+    align-items: start;
+    gap: 0.5rem;
+    min-width: 0;
+    max-width: none;
+    padding: 0.15rem 0;
+    text-align: left;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .admin-action-table > tbody > tr > td[colspan],
+  .admin-action-table > tbody > tr > td[data-table-selection] {
+    display: block;
+  }
+
+  .admin-action-table > tbody > tr > td[colspan] {
+    padding: 1.5rem 0;
+    text-align: center;
+  }
+
+  .admin-action-table > tbody > tr > td[data-table-actions] {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    row-gap: 0.25rem;
+    margin-top: 0.25rem;
+    padding-top: 0.5rem;
+    border-top: 1px solid var(--line-divider);
+  }
+
+  .admin-action-table td[data-table-actions] button {
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+    white-space: nowrap;
+  }
+
+  .admin-cell-label {
+    display: block;
+    color: var(--muted);
+    font-size: 0.75rem;
+    line-height: 1.5;
+  }
+}

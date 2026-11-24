@@ -302,7 +302,7 @@ const PlatformPlansPage: React.FC = () => {
         {subscriptions && subscriptions.items.length > 0 ? (
           <Card variant="outlined" padding="none">
             <div className="overflow-x-auto">
-              <table className="w-full text-sm">
+              <table className="admin-action-table w-full text-sm" role="table">
                 <thead>
                   <tr className="text-left text-ink-muted border-b border-line">
                     <th className="py-3 px-4 font-medium">学校</th>
@@ -320,14 +320,14 @@ const PlatformPlansPage: React.FC = () => {
                       key={sub.id}
                       className="border-b border-line/50 last:border-b-0 hover:bg-paper-hover/50"
                     >
-                      <td className="py-3 px-4 text-ink">
+                      <td className="py-3 px-4 text-ink"><span className="admin-cell-label" aria-hidden="true">学校</span>
                         {sub.school_name ? (
                           <span>{sub.school_name}</span>
                         ) : (
                           <span className="text-ink-muted">#{sub.school_id}</span>
                         )}
                       </td>
-                      <td className="py-3 px-4">
+                      <td className="py-3 px-4"><span className="admin-cell-label" aria-hidden="true">套餐</span>
                         <div className="flex items-center gap-1.5">
                           <span className="text-ink font-medium">
                             {sub.plan_name || sub.plan_code || '-'}
@@ -337,23 +337,23 @@ const PlatformPlansPage: React.FC = () => {
                           )}
                         </div>
                       </td>
-                      <td className="py-3 px-4">
+                      <td className="py-3 px-4"><span className="admin-cell-label" aria-hidden="true">状态</span>
                         <Badge variant={statusVariant(sub.status)}>
                           {statusLabel(sub.status)}
                         </Badge>
                       </td>
-                      <td className="py-3 px-4 text-ink-sub text-xs">
+                      <td className="py-3 px-4 text-ink-sub text-xs"><span className="admin-cell-label" aria-hidden="true">开始时间</span>
                         {new Date(sub.started_at).toLocaleDateString('zh-CN')}
                       </td>
-                      <td className="py-3 px-4 text-ink-sub text-xs">
+                      <td className="py-3 px-4 text-ink-sub text-xs"><span className="admin-cell-label" aria-hidden="true">到期时间</span>
                         {sub.expires_at
                           ? new Date(sub.expires_at).toLocaleDateString('zh-CN')
                           : '不限'}
                       </td>
-                      <td className="py-3 px-4 text-ink-muted text-xs max-w-[200px] truncate">
+                      <td className="py-3 px-4 text-ink-muted text-xs max-w-[200px] truncate"><span className="admin-cell-label" aria-hidden="true">备注</span>
                         {sub.note || '-'}
                       </td>
-                      <td className="py-3 px-4">
+                      <td data-table-actions className="py-3 px-4"><span className="admin-cell-label" aria-hidden="true">操作</span>
                         <div className="flex items-center gap-1">
                           <Button
                             variant="text"

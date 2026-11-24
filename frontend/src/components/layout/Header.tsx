@@ -1,6 +1,7 @@
 import React from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Plus, Search } from 'lucide-react';
+import { loginLink } from '../../utils/returnNavigation';
 import { Avatar } from '../ui';
 import { SchoolSwitcher } from './SchoolSwitcher';
 
@@ -10,7 +11,8 @@ interface HeaderProps {
 
 export const Header: React.FC<HeaderProps> = ({ user }) => {
   const navigate = useNavigate();
-  const onSearchPage = useLocation().pathname === '/search';
+  const location = useLocation();
+  const onSearchPage = location.pathname === '/search';
 
   return (
     <header className="sticky top-0 z-30 border-b border-line/60 bg-paper/95 backdrop-blur-sm">
@@ -43,7 +45,7 @@ export const Header: React.FC<HeaderProps> = ({ user }) => {
               <Avatar src={user.avatar_url} fallback={user.nickname.charAt(0)} size="sm" />
             </Link>
           ) : (
-            <Link to="/login" className="inline-flex h-9 items-center rounded-[10px] bg-lake px-2.5 text-sm font-medium text-white hover:bg-lake-dark md:px-3">登录</Link>
+            <Link to={loginLink(location)} className="inline-flex h-9 items-center rounded-[10px] bg-lake px-2.5 text-sm font-medium text-white hover:bg-lake-dark md:px-3">登录</Link>
           )}
         </div>
       </div>

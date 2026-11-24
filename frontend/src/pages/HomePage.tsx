@@ -71,6 +71,7 @@ function HomePage() {
   const navigate = useNavigate();
   const schoolKey = useSchoolQueryKey();
   const schoolId = useCampusStore((state) => state.currentSchoolId);
+  const schoolCode = useCampusStore((state) => state.currentSchoolCode);
   const [selection, setSelection] = useState<{ schoolId: number; categoryId: number } | null>(null);
   const [sort, setSort] = useState<PostListSort>('latest');
   const ready = schoolId !== null;
@@ -110,7 +111,15 @@ function HomePage() {
 
   return (
     <div className="mx-auto max-w-[1056px] py-3 sm:py-5">
-      <h1 className="mb-4 font-display text-[24px] font-bold tracking-wide text-lake md:text-[28px]">校园帖子</h1>
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+        <h1 className="font-display text-[24px] font-bold tracking-wide text-lake md:text-[28px]">校园帖子</h1>
+        <Link
+          to={{ pathname: '/topics', search: schoolCode ? new URLSearchParams({ school: schoolCode }).toString() : '' }}
+          className="inline-flex min-h-10 items-center gap-1 rounded-md px-2 text-sm font-medium text-lake hover:bg-paper-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-lake"
+        >
+          校园专题 <ChevronRight size={15} aria-hidden="true" />
+        </Link>
+      </div>
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_280px] lg:items-start">
         <section aria-label="帖子列表" className="min-w-0">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">

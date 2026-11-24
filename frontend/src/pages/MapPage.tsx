@@ -16,6 +16,7 @@ import { useUIStore } from '../store/useUIStore';
 import { useCampusStore } from '../store/useCampusStore';
 import { logger } from '../utils/logger';
 import { formatRelativeTime } from '../utils/date';
+import { loginLink } from '../utils/returnNavigation';
 import { LOCATION_TYPE_OPTIONS, locationCategory } from '../constants/locationTypes';
 import { LocationCategoryFilters, type PlaceCategoryFilter } from '../components/LocationCategoryFilters';
 import {
@@ -546,7 +547,7 @@ const MapPage: React.FC = () => {
                         <h4 className="font-semibold text-ink line-clamp-1">{loc.name}</h4>
                         <span className="inline-flex items-center gap-1 text-xs text-lamp font-semibold">
                           <Star size={11} className="fill-current" />
-                          {loc.avg_score.toFixed(1)}
+                          {loc.rating_count > 0 ? loc.avg_score.toFixed(1) : '暂无评分'}
                         </span>
                       </div>
                       <p className="text-sm text-ink-sub mt-0.5 line-clamp-1 flex items-center gap-1">
@@ -674,7 +675,7 @@ const MapPage: React.FC = () => {
                 </div>
                 <div className="mt-1 flex items-center gap-1.5">
                   <Star size={14} className="text-lamp fill-current" />
-                  <span className="text-lg font-display font-bold text-ink">{locationPanel.avg_score.toFixed(1)}</span>
+                  <span className="text-lg font-display font-bold text-ink">{locationPanel.rating_count > 0 ? locationPanel.avg_score.toFixed(1) : '暂无评分'}</span>
                   <span className="text-[11px] text-ink-muted">{locationPanel.rating_count} 人评分</span>
                 </div>
               </div>
@@ -790,7 +791,12 @@ const MapPage: React.FC = () => {
                           variant="primary"
                           size="sm"
                           icon={<LogIn size={12} />}
-                          onClick={() => navigate('/login')}
+                          onClick={() => {
+                            const search = new URLSearchParams(searchParams);
+                            if (schoolCode) search.set('school', schoolCode);
+                            search.set('location', String(locationPanel.id));
+                            navigate(loginLink({ pathname: '/map', search: '?' + search.toString(), hash: '' }));
+                          }}
                           className="h-8 px-3 text-[11px] gap-1 rounded-[8px]"
                         >
                           去登录

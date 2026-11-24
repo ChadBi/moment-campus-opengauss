@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Card } from '../../components/ui/Card';
+import { Modal } from '../../components/ui/Modal';
 import { Button } from '../../components/ui/Button';
 import { Badge } from '../../components/ui/Badge';
 import { Input } from '../../components/ui/Input';
@@ -155,9 +156,11 @@ const AdminLocationsPage: React.FC = () => {
       await adminApi.verifyLocation(loc.id, target);
       showToast(target ? `已核验「${loc.name}」` : `已取消「${loc.name}」核验`, 'success');
       void loadLocations(page);
+      return true;
     } catch (error) {
       const message = error instanceof Error ? error.message : '操作失败';
       showToast(message, 'error');
+      return false;
     } finally {
       setActingId(null);
     }
@@ -479,138 +482,96 @@ const AdminLocationsPage: React.FC = () => {
         onChange={(p) => setPage(p)}
       />
 
-      {/* Task 3.6: 地点详情弹窗（含地图展示） */}
       {detailLocation && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-ink/40 backdrop-blur-sm p-4"
-          onClick={() => setDetailLocation(null)}
-        >
-          <div
-            className="bg-paper rounded-2xl shadow-2xl border border-line w-full max-w-lg max-h-[85vh] overflow-y-auto"
-            onClick={(e) => e.stopPropagation()}
-          >
-            {/* 弹窗头部 */}
-            <div className="flex items-center justify-between px-5 py-4 border-b border-line/60">
-              <div className="flex items-center gap-2 min-w-0">
-                <MapPin size={18} className="text-lake flex-shrink-0" />
-                <h3 className="font-display font-bold text-lg text-ink truncate">
-                  {detailLocation.name}
-                </h3>
-                {detailLocation.is_verified ? (
-                  <Badge variant="success">已核验</Badge>
-                ) : (
-                  <Badge variant="warning">待核验</Badge>
-                )}
-              </div>
-              <button
-                onClick={() => setDetailLocation(null)}
-                className="w-8 h-8 rounded-full flex items-center justify-center text-ink-sub hover:bg-mist transition-colors flex-shrink-0"
-                aria-label="关闭"
+        <Modal
+          isOpen
+          size="lg"
+          title={`地点详情 · ${detailLocation.name}`}
+          onClose={() => setDetailLocation(null)}
+          closeDisabled={actingId === detailLocation.id}
+          footer={(
+            <div className="flex flex-wrap justify-end gap-2">
+              <Button type="button" variant="text" disabled={actingId === detailLocation.id} onClick={() => setDetailLocation(null)}>关闭详情</Button>
+              <Button
+                type="button"
+                variant={detailLocation.is_verified ? 'secondary' : 'primary'}
+                loading={actingId === detailLocation.id}
+                onClick={async () => {
+                  if (await handleVerify(detailLocation, !detailLocation.is_verified)) setDetailLocation(null);
+                }}
               >
-                <X size={16} />
-              </button>
+                {detailLocation.is_verified ? '取消核验' : '核验通过'}
+              </Button>
             </div>
-
-            {/* 弹窗内容 */}
-            <div className="px-5 py-4 space-y-4">
-              {/* 地点信息 */}
-              <div className="grid grid-cols-2 gap-3 text-sm">
-                {detailLocation.building && (
-                  <div className="flex items-center gap-2">
-                    <Building2 size={14} className="text-ink-muted flex-shrink-0" />
-                    <span className="text-ink-muted">建筑：</span>
-                    <span className="text-ink">{detailLocation.building}</span>
-                  </div>
-                )}
-                {detailLocation.floor && (
-                  <div className="flex items-center gap-2">
-                    <Layers size={14} className="text-ink-muted flex-shrink-0" />
-                    <span className="text-ink-muted">楼层：</span>
-                    <span className="text-ink">{detailLocation.floor}</span>
-                  </div>
-                )}
-                <div className="flex items-center gap-2">
-                  <span className="text-ink-muted">关联帖子：</span>
-                  <span className="text-ink font-medium">{detailLocation.post_count} 条</span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <span className="text-ink-muted">创建时间：</span>
-                  <span className="text-ink text-xs">{formatDate(detailLocation.created_at)}</span>
-                </div>
-              </div>
-
-              <label className="flex items-center gap-3 text-sm text-ink">
-                地点分类
-                <select
-                  className="min-h-9 rounded-[8px] border border-line bg-paper px-2"
-                  value={locationCategory(detailLocation.location_category)}
-                  disabled={actingId === detailLocation.id}
-                  onChange={(event) => void handleCategoryChange(detailLocation, event.currentTarget.value as LocationType)}
-                >
-                  {LOCATION_TYPE_OPTIONS.map((category) => (
-                    <option key={category} value={category}>{LOCATION_CATEGORIES[category].label}</option>
-                  ))}
-                </select>
-              </label>
-
-              {/* 描述 */}
-              {detailLocation.description && (
-                <div className="text-sm text-ink-sub bg-mist/60 rounded-md px-3 py-2 border border-line/60">
-                  {detailLocation.description}
-                </div>
-              )}
-
-              {/* 地图展示 */}
-              <div>
-                <div className="text-xs font-semibold text-ink-muted uppercase tracking-wider mb-2">
-                  地图位置
-                </div>
-                <MapLocationPicker
-                  key={detailLocation.id}
-                  initialLat={detailLocation.latitude}
-                  initialLng={detailLocation.longitude}
-                  initialName={detailLocation.name}
-                  readOnly
-                  height={280}
-                />
-              </div>
-
-              {/* 操作按钮 */}
-              <div className="flex gap-2 pt-2">
-                {detailLocation.is_verified ? (
-                  <Button
-                    variant="secondary"
-                    className="flex-1"
-                    loading={actingId === detailLocation.id}
-                    onClick={() => {
-                      void handleVerify(detailLocation, false);
-                      setDetailLocation(null);
-                    }}
-                  >
-                    <X size={14} className="mr-1" />
-                    取消核验
-                  </Button>
-                ) : (
-                  <Button
-                    variant="primary"
-                    className="flex-1"
-                    loading={actingId === detailLocation.id}
-                    onClick={() => {
-                      void handleVerify(detailLocation, true);
-                      setDetailLocation(null);
-                    }}
-                  >
-                    <Check size={14} className="mr-1" />
-                    核验通过
-                  </Button>
-                )}
-                <Button variant="text" onClick={() => setDetailLocation(null)}>
-                  关闭
-                </Button>
-              </div>
-            </div>
+          )}
+        >
+          <div className="space-y-4">
+            <Badge variant={detailLocation.is_verified ? 'success' : 'warning'}>
+              {detailLocation.is_verified ? '已核验' : '待核验'}
+            </Badge>
+      {/* 地点信息 */}
+      <div className="grid grid-cols-2 gap-3 text-sm">
+        {detailLocation.building && (
+          <div className="flex items-center gap-2">
+            <Building2 size={14} className="text-ink-muted flex-shrink-0" />
+            <span className="text-ink-muted">建筑：</span>
+            <span className="text-ink">{detailLocation.building}</span>
           </div>
+        )}
+        {detailLocation.floor && (
+          <div className="flex items-center gap-2">
+            <Layers size={14} className="text-ink-muted flex-shrink-0" />
+            <span className="text-ink-muted">楼层：</span>
+            <span className="text-ink">{detailLocation.floor}</span>
+          </div>
+        )}
+        <div className="flex items-center gap-2">
+          <span className="text-ink-muted">关联帖子：</span>
+          <span className="text-ink font-medium">{detailLocation.post_count} 条</span>
         </div>
+        <div className="flex items-center gap-2">
+          <span className="text-ink-muted">创建时间：</span>
+          <span className="text-ink text-xs">{formatDate(detailLocation.created_at)}</span>
+        </div>
+      </div>
+
+      <label className="flex items-center gap-3 text-sm text-ink">
+        地点分类
+        <select
+          className="min-h-9 rounded-[8px] border border-line bg-paper px-2"
+          value={locationCategory(detailLocation.location_category)}
+          disabled={actingId === detailLocation.id}
+          onChange={(event) => void handleCategoryChange(detailLocation, event.currentTarget.value as LocationType)}
+        >
+          {LOCATION_TYPE_OPTIONS.map((category) => (
+            <option key={category} value={category}>{LOCATION_CATEGORIES[category].label}</option>
+          ))}
+        </select>
+      </label>
+
+      {/* 描述 */}
+      {detailLocation.description && (
+        <div className="text-sm text-ink-sub bg-mist/60 rounded-md px-3 py-2 border border-line/60">
+          {detailLocation.description}
+        </div>
+      )}
+
+      {/* 地图展示 */}
+      <div>
+        <div className="text-xs font-semibold text-ink-muted uppercase tracking-wider mb-2">
+          地图位置
+        </div>
+        <MapLocationPicker
+          key={detailLocation.id}
+          initialLat={detailLocation.latitude}
+          initialLng={detailLocation.longitude}
+          initialName={detailLocation.name}
+          readOnly
+          height={280}
+        />
+      </div>
+          </div>
+        </Modal>
       )}
     </div>
   );

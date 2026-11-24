@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { loginLink } from '../utils/returnNavigation';
+import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
   MapPin,
   Star,
@@ -61,6 +62,7 @@ function ScoreStars({ score, size = 14 }: { score: number; size?: number }) {
 
 function LocationPageContent({ locationId }: { locationId?: number }) {
   const navigate = useNavigate();
+  const location = useLocation();
   const schoolKey = useSchoolQueryKey();
   const { isAuthenticated } = useAuthStore();
   const { showToast } = useUIStore();
@@ -247,7 +249,7 @@ function LocationPageContent({ locationId }: { locationId?: number }) {
           icon={<Plus size={13} />}
           onClick={() => {
             if (!isAuthenticated) {
-              navigate('/login');
+              navigate(loginLink(location));
               showToast('登录后即可新增地点', 'info');
               return;
             }
@@ -343,7 +345,7 @@ function LocationPageContent({ locationId }: { locationId?: number }) {
               <div className="mt-3 flex items-center justify-between">
                 <div className="flex items-center gap-1.5">
                   <ScoreStars score={loc.avg_score} />
-                  <span className="text-xs font-semibold text-ink">{loc.avg_score.toFixed(1)}</span>
+                  <span className="text-xs font-semibold text-ink">{loc.rating_count > 0 ? loc.avg_score.toFixed(1) : '暂无评分'}</span>
                   <span className="text-[11px] text-ink-muted">{loc.rating_count} 人评</span>
                 </div>
                 <span className="text-[11px] text-ink-muted inline-flex items-center gap-1">
@@ -503,7 +505,7 @@ function LocationPageContent({ locationId }: { locationId?: number }) {
                   {!isAuthenticated ? (
                     <div className="flex items-center justify-between gap-2 mt-1">
                       <p className="text-sm text-ink-muted">登录后即可为校园设施评分评价</p>
-                      <Button variant="primary" size="sm" icon={<LogIn size={14} />} onClick={() => navigate('/login')}>
+                      <Button variant="primary" size="sm" icon={<LogIn size={14} />} onClick={() => navigate(loginLink(location))}>
                         去登录
                       </Button>
                     </div>
@@ -647,7 +649,7 @@ function LocationPageContent({ locationId }: { locationId?: number }) {
               {!isAuthenticated ? (
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-sm text-ink-muted">登录并完成校园认证后即可补充</span>
-                  <Button variant="secondary" size="sm" onClick={() => navigate('/login')}>去登录</Button>
+                  <Button variant="secondary" size="sm" onClick={() => navigate(loginLink(location))}>去登录</Button>
                 </div>
               ) : (
                 <VerifyGate compact message="完成校园身份认证后即可补充资料">

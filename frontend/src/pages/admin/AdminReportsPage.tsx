@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { Card } from '../../components/ui/Card';
 import { Button } from '../../components/ui/Button';
+import { Modal } from '../../components/ui/Modal';
 import { Badge } from '../../components/ui/Badge';
 import { Table, Pagination, type Column } from '../../components/ui/Table';
 import { adminApi, type ReportBrief, type HandleReportRequest } from '../../services/admin';
@@ -165,16 +166,6 @@ const AdminReportsPage: React.FC = () => {
         if (row.status !== 'pending') {
           return <span className="text-xs text-ink-muted inline-block w-12 text-center">已处理</span>;
         }
-        if (processingId === row.id) {
-          return (
-            <button
-              onClick={closeProcessPanel}
-              className="text-sm text-ink-muted hover:text-ink inline-flex items-center justify-center w-12 h-8"
-            >
-              收起
-            </button>
-          );
-        }
         return (
           <Button size="sm" variant="primary" onClick={() => openProcessPanel(row.id)} className="w-12">
             处理
@@ -238,87 +229,75 @@ const AdminReportsPage: React.FC = () => {
         />
       )}
 
-      {/* 处理面板（内联展开） */}
       {processingReport && (
-        <Card variant="outlined" padding="md">
-          <div className="space-y-3">
-            <div className="flex items-center justify-between">
-              <h3 className="font-semibold text-ink">
-                处理举报 #{processingReport.id}
-              </h3>
-              <button
-                onClick={closeProcessPanel}
-                className="text-ink-muted hover:text-ink"
-              >
-                收起
-              </button>
-            </div>
-
-            {/* 举报摘要 */}
-            <div className="bg-mist/50 rounded-md p-3 text-sm">
-              <p className="text-ink">
-                <span className="text-ink-muted">举报内容：</span>
-                {processingReport.post_title || '无关联帖子'}
-              </p>
-              <p className="text-ink mt-1">
-                <span className="text-ink-muted">举报理由：</span>
-                {processingReport.description || '无描述'}
-              </p>
-            </div>
-
-            {/* 动作选择 */}
-            <div>
-              <label className="block text-sm font-medium text-ink mb-2">处理动作</label>
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
-                {ACTION_OPTIONS.map((opt) => (
-                  <button
-                    key={opt.value}
-                    onClick={() => setProcessAction(opt.value)}
-                    className={`p-2.5 rounded-md border text-left transition-all ${
-                      processAction === opt.value
-                        ? 'border-lake bg-lake/5 ring-1 ring-lake/30'
-                        : 'border-line hover:border-lake/40 bg-paper'
-                    }`}
-                  >
-                    <div className="flex items-center gap-1.5">
-                      <Badge variant={opt.variant}>{opt.label}</Badge>
-                    </div>
-                    <p className="text-xs text-ink-muted mt-1">{opt.desc}</p>
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {/* 处理说明 */}
-            <div>
-              <label className="block text-sm font-medium text-ink mb-2">
-                处理说明 <span className="text-danger">*</span>
-              </label>
-              <textarea
-                value={processReason}
-                onChange={(e) => setProcessReason(e.target.value)}
-                placeholder="请输入处理说明（必填）"
-                rows={3}
-                className="w-full px-3 py-2 border border-line rounded-md text-sm text-ink bg-paper focus:outline-none focus:ring-2 focus:ring-lake/30 focus:border-lake resize-none"
-              />
-            </div>
-
-            {/* 操作按钮 */}
-            <div className="flex items-center justify-end gap-2">
-              <Button size="sm" variant="text" onClick={closeProcessPanel}>
-                取消
-              </Button>
-              <Button
-                size="sm"
-                variant="primary"
-                onClick={() => handleSubmit(processingReport.id)}
-                loading={submitting}
-              >
+        <Modal
+          isOpen
+          onClose={closeProcessPanel}
+          title={`处理举报 #${processingReport.id}`}
+          closeDisabled={submitting}
+          size="lg"
+          footer={
+            <div className="flex justify-end gap-2">
+              <Button variant="secondary" onClick={closeProcessPanel} disabled={submitting}>取消</Button>
+              <Button onClick={() => void handleSubmit(processingReport.id)} loading={submitting}>
                 确认处理
               </Button>
             </div>
+          }
+        >
+          <div className="space-y-3">
+          {/* 举报摘要 */}
+          <div className="break-words rounded-md bg-mist/50 p-3 text-sm">
+            <p className="text-ink">
+              <span className="text-ink-muted">举报内容：</span>
+              {processingReport.post_title || '无关联帖子'}
+            </p>
+            <p className="text-ink mt-1">
+              <span className="text-ink-muted">举报理由：</span>
+              {processingReport.description || '无描述'}
+            </p>
           </div>
-        </Card>
+
+          {/* 动作选择 */}
+          <div>
+            <label className="block text-sm font-medium text-ink mb-2">处理动作</label>
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
+              {ACTION_OPTIONS.map((opt) => (
+                <button
+                  key={opt.value}
+                  aria-pressed={processAction === opt.value}
+                  onClick={() => setProcessAction(opt.value)}
+                  className={`p-2.5 rounded-md border text-left transition-all ${
+                    processAction === opt.value
+                      ? 'border-lake bg-lake/5 ring-1 ring-lake/30'
+                      : 'border-line hover:border-lake/40 bg-paper'
+                  }`}
+                >
+                  <div className="flex items-center gap-1.5">
+                    <Badge variant={opt.variant}>{opt.label}</Badge>
+                  </div>
+                  <p className="text-xs text-ink-muted mt-1">{opt.desc}</p>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* 处理说明 */}
+          <div>
+            <label htmlFor="report-reason" className="block text-sm font-medium text-ink mb-2">
+              处理说明 <span className="text-danger">*</span>
+            </label>
+            <textarea
+              id="report-reason"
+              value={processReason}
+              onChange={(e) => setProcessReason(e.target.value)}
+              placeholder="请输入处理说明（必填）"
+              rows={3}
+              className="w-full px-3 py-2 border border-line rounded-md text-sm text-ink bg-paper focus:outline-none focus:ring-2 focus:ring-lake/30 focus:border-lake resize-none"
+            />
+          </div>
+          </div>
+        </Modal>
       )}
 
       {/* 分页 */}

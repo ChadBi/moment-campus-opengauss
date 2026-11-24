@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams, useNavigate, useLocation } from 'react-router-dom';
+import { loginLink, returnToPosts } from '../utils/returnNavigation';
 import { postsApi } from '../services/posts';
 import { commentsApi } from '../services/comments';
 import { interactionsApi } from '../services/interactions';
@@ -204,7 +205,7 @@ const PostDetailPage: React.FC = () => {
   // 当前学校 code（用于构造分享 URL 含 school_code）
   const currentSchoolCode = useCampusStore((s) => s.currentSchoolCode);
   const permissionLink = !isAuthenticated
-    ? `/login?redirect=${encodeURIComponent(location.pathname + location.search)}`
+    ? loginLink(location)
     : readOnlyOtherSchool ? '/profile#campus' : '/profile#verification';
   const permissionAction = !isAuthenticated ? '去登录' : readOnlyOtherSchool ? '切换学校' : '去认证';
 
@@ -546,7 +547,7 @@ const PostDetailPage: React.FC = () => {
   return (
     <div className="mx-auto max-w-3xl py-3 sm:py-4">
       <button
-        onClick={() => navigate(-1)}
+        onClick={() => returnToPosts(navigate, new URLSearchParams(location.search).get('school') ?? currentSchoolCode)}
         className={`mb-2 inline-flex min-h-10 items-center gap-1 rounded-md px-1.5 text-sm text-ink-muted hover:text-lake ${controlFocus}`}
       >
         <ArrowLeft size={16} /> 返回

@@ -1,3 +1,4 @@
+import { useConfirmation } from '../components/ui/useConfirmation';
 import React, { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
@@ -24,6 +25,7 @@ import { VerifiedBadge } from '../components/VerifiedBadge';
 import { SwitchSchoolModal } from '../components/SwitchSchoolModal';
 import { isRegistrationSchool } from '../utils/campus-permission';
 import { logger } from '../utils/logger';
+import { loginLink } from '../utils/returnNavigation';
 import {
   Edit,
   LogOut,
@@ -76,8 +78,10 @@ const PAGE_SIZE = 10;
 const HISTORY_PAGE_SIZE = 10;
 
 const ProfilePage: React.FC = () => {
+  const { confirm, confirmationDialog } = useConfirmation();
   const navigate = useNavigate();
-  const { hash } = useLocation();
+  const location = useLocation();
+  const { hash } = location;
   const publicationsHeadingRef = useRef<HTMLHeadingElement>(null);
   const postsRequestRef = useRef(0);
   const queryClient = useQueryClient();
@@ -227,7 +231,7 @@ const ProfilePage: React.FC = () => {
     // 关闭前二次确认（关闭会清除浏览历史）
     if (
       !enabled &&
-      !window.confirm(
+      !await confirm(
         '关闭个性化推荐将清除你在所有学校的浏览历史，确定关闭吗？\n关闭后仍可使用本校热门/最新/管理员推荐。'
       )
     ) {
@@ -261,7 +265,7 @@ const ProfilePage: React.FC = () => {
   const handleClearRecHistory = async () => {
     if (recClearLoading) return;
     if (
-      !window.confirm(
+      !await confirm(
         `确定清除在「${currentSchoolName ?? '当前学校'}」的推荐画像历史吗？\n将清除当前学校的浏览历史与全部搜索历史，下次推荐改用冷启动。`
       )
     ) {
@@ -351,7 +355,7 @@ const ProfilePage: React.FC = () => {
 
   // PUB-02: 删除草稿（软删除，后端走 is_deleted + archived）
   const handleDeleteDraft = async (postId: number, title: string) => {
-    if (!window.confirm(`确定删除草稿《${title}》吗？删除后不可恢复。`)) return;
+    if (!await confirm(`确定删除草稿《${title}》吗？删除后不可恢复。`)) return;
     setActionLoadingId(postId);
     try {
       await postsApi.deletePost(postId);
@@ -368,7 +372,7 @@ const ProfilePage: React.FC = () => {
 
   // PRF-01.3: 清除当前学校下的全部浏览历史
   const handleClearHistory = async () => {
-    if (!window.confirm(`确定清除在「${currentSchoolName ?? '当前学校'}」的全部浏览历史吗？`)) return;
+    if (!await confirm(`确定清除在「${currentSchoolName ?? '当前学校'}」的全部浏览历史吗？`)) return;
     setHistoryActionLoading(true);
     try {
       const result = await usersApi.clearMyViewHistory();
@@ -437,7 +441,7 @@ const ProfilePage: React.FC = () => {
           <Button
             variant="primary"
             icon={<LogIn size={16} />}
-            onClick={() => navigate('/login?redirect=/profile')}
+            onClick={() => navigate(loginLink(location))}
           >
             去登录
           </Button>
@@ -574,7 +578,14 @@ const ProfilePage: React.FC = () => {
 
   return (
     <div className="mx-auto max-w-3xl py-3 sm:py-4">
-      <header className="mb-4"><h1 className="font-display text-[24px] font-bold tracking-wide text-lake">我的</h1></header>
+      <header className="mb-4 flex items-center justify-between gap-2">
+        <h1 className="font-display text-[24px] font-bold tracking-wide text-lake">我的</h1>
+        {(user?.role === 'admin' || user?.role === 'super_admin') && (
+          <Link to={user.role === 'super_admin' ? '/admin/platform/overview' : '/admin'} className="rounded-md px-2 py-2 text-sm font-medium text-lake hover:bg-paper-hover focus-visible:outline focus-visible:outline-lake">
+            {user.role === 'super_admin' ? '平台管理' : '校级管理'}
+          </Link>
+        )}
+      </header>
       <Card variant="elevated" padding="none" className="mb-4 overflow-hidden">
         <div className="relative overflow-hidden bg-lake px-4 py-4 text-white sm:px-6">
           <div className="relative flex items-center gap-4">
@@ -1071,6 +1082,7 @@ const ProfilePage: React.FC = () => {
           onClose={() => setToast(null)}
         />
       )}
+      {confirmationDialog}
     </div>
   );
 };

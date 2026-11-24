@@ -587,55 +587,58 @@ const AnalyticsPage: React.FC = () => {
               暂无零结果主题（数据为空）
             </p>
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead>
-                  <tr className="border-b border-line text-ink-muted text-xs">
-                    <th className="text-left py-2 px-2">关键词长度</th>
-                    <th className="text-left py-2 px-2">分类 code</th>
-                    <th className="text-right py-2 px-2">出现次数</th>
-                    <th className="text-center py-2 px-2">隐私状态</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {insight.topics.map((topic, idx) => (
-                    <tr key={idx} className="border-b border-line/60 last:border-0">
-                      <td className="py-2 px-2 text-ink">
-                        {topic.hidden_for_privacy ? (
-                          <span className="text-ink-muted">-</span>
-                        ) : (
-                          topic.keyword_length ?? '-'
-                        )}
-                      </td>
-                      <td className="py-2 px-2 text-ink">
-                        {topic.hidden_for_privacy ? (
-                          <span className="text-ink-muted italic">已隐藏</span>
-                        ) : (
-                          <code className="text-xs bg-mist px-1.5 py-0.5 rounded">
-                            {topic.category_code ?? '-'}
-                          </code>
-                        )}
-                      </td>
-                      <td className="py-2 px-2 text-right font-medium text-ink">
-                        {formatNumber(topic.occurrences)}
-                      </td>
-                      <td className="py-2 px-2 text-center">
-                        {topic.hidden_for_privacy ? (
-                          <Badge variant="warning">
-                            <EyeOff size={11} className="inline mr-1" />
-                            隐私保护
-                          </Badge>
-                        ) : (
-                          <Badge variant="success">
-                            <Eye size={11} className="inline mr-1" />
-                            可见
-                          </Badge>
-                        )}
-                      </td>
+            <div>
+              <p className="mb-2 text-xs text-ink-muted sm:hidden">表格超出屏幕时可横向滑动</p>
+              <div className="max-w-full overflow-x-auto" tabIndex={0} role="region" aria-label="分析数据表格">
+                <table className="w-full text-sm">
+                  <thead>
+                    <tr className="border-b border-line text-ink-muted text-xs">
+                      <th className="text-left py-2 px-2">关键词长度</th>
+                      <th className="text-left py-2 px-2">分类 code</th>
+                      <th className="text-right py-2 px-2">出现次数</th>
+                      <th className="text-center py-2 px-2">隐私状态</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody>
+                    {insight.topics.map((topic, idx) => (
+                      <tr key={idx} className="border-b border-line/60 last:border-0">
+                        <td className="py-2 px-2 text-ink">
+                          {topic.hidden_for_privacy ? (
+                            <span className="text-ink-muted">-</span>
+                          ) : (
+                            topic.keyword_length ?? '-'
+                          )}
+                        </td>
+                        <td className="py-2 px-2 text-ink">
+                          {topic.hidden_for_privacy ? (
+                            <span className="text-ink-muted italic">已隐藏</span>
+                          ) : (
+                            <code className="text-xs bg-mist px-1.5 py-0.5 rounded">
+                              {topic.category_code ?? '-'}
+                            </code>
+                          )}
+                        </td>
+                        <td className="py-2 px-2 text-right font-medium text-ink">
+                          {formatNumber(topic.occurrences)}
+                        </td>
+                        <td className="py-2 px-2 text-center">
+                          {topic.hidden_for_privacy ? (
+                            <Badge variant="warning">
+                              <EyeOff size={11} className="inline mr-1" />
+                              隐私保护
+                            </Badge>
+                          ) : (
+                            <Badge variant="success">
+                              <Eye size={11} className="inline mr-1" />
+                              可见
+                            </Badge>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             </div>
           )}
           {insight.last_updated_at && (

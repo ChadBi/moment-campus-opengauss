@@ -74,6 +74,7 @@ export function Table<T extends object>({
   emptyText = '暂无数据',
   className = '',
 }: TableProps<T>) {
+  const hasActions = columns.some((column) => column.key === 'actions');
   const allKeys = data.map((row) => getRowKey(row, rowKey));
   const allChecked = selectable && data.length > 0 && allKeys.every((k) => selectedRowKeys.includes(k));
   const indeterminate = selectable && !allChecked && allKeys.some((k) => selectedRowKeys.includes(k));
@@ -100,15 +101,17 @@ export function Table<T extends object>({
 
   return (
     <div className={`bg-paper border border-line rounded-md overflow-hidden ${className}`}>
-      <div className="overflow-x-auto">
-        <table className="w-full text-sm">
+      {!hasActions && data.length > 0 && <p className="border-b border-line px-3 py-2 text-xs text-ink-muted md:hidden">可横向滑动查看完整表格</p>}
+      <div className="overflow-x-auto" tabIndex={hasActions ? undefined : 0} aria-label={hasActions ? undefined : '可横向滚动的数据表格'}>
+        <table className={`w-full text-sm ${hasActions ? 'admin-action-table' : ''}`} role="table">
           {/* 表头 */}
           <thead>
             <tr className="bg-mist/60 border-b border-line">
               {selectable && (
-                <th className="px-4 py-3 w-12 text-left">
+                <th className="px-4 py-3 w-12 text-left" data-table-selection>
                   <input
                     type="checkbox"
+                    aria-label="全选本页"
                     checked={allChecked}
                     ref={(el) => {
                       if (el) el.indeterminate = indeterminate;
@@ -116,6 +119,7 @@ export function Table<T extends object>({
                     onChange={handleSelectAll}
                     className="w-4 h-4 rounded border-line text-lake focus:ring-lake/30 cursor-pointer"
                   />
+                  <span className="ml-2 align-middle md:hidden">全选本页</span>
                 </th>
               )}
               {columns.map((col) => (
@@ -162,9 +166,10 @@ export function Table<T extends object>({
                     } hover:bg-mist/50`}
                   >
                     {selectable && (
-                      <td className="px-4 py-3 w-12">
+                      <td className="px-4 py-3 w-12" data-table-selection>
                         <input
                           type="checkbox"
+                          aria-label={`选择第 ${index + 1} 行`}
                           checked={checked}
                           onChange={(e) => handleRowSelect(key, e.target.checked)}
                           className="w-4 h-4 rounded border-line text-lake focus:ring-lake/30 cursor-pointer"
@@ -178,9 +183,11 @@ export function Table<T extends object>({
                       return (
                         <td
                           key={col.key}
+                          data-table-actions={col.key === 'actions' || undefined}
                           className={`px-4 py-3 text-ink ${alignClass(col.align)} ${col.nowrap ? 'whitespace-nowrap' : ''}`}
                         >
-                          {content ?? <span className="text-ink-muted">—</span>}
+                          {hasActions && <span className="admin-cell-label" aria-hidden="true">{col.title}</span>}
+                          <div className={hasActions ? 'min-w-0' : undefined}>{content ?? <span className="text-ink-muted">—</span>}</div>
                         </td>
                       );
                     })}

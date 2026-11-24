@@ -187,7 +187,7 @@ export const FirstUseGuide: React.FC = () => {
   // D-04: 首用引导直达个人中心「校园认证」入口
   const handleGoVerify = () => {
     handleComplete();
-    navigate('/profile');
+    navigate('/profile#verification');
   };
 
   if (!open) return null;

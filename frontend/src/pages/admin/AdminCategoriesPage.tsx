@@ -1,6 +1,8 @@
+import { useConfirmation } from '../../components/ui/useConfirmation';
 import React, { useState, useEffect, useCallback } from 'react';
 import { Card } from '../../components/ui/Card';
 import { Button } from '../../components/ui/Button';
+import { Modal } from '../../components/ui/Modal';
 import { Badge } from '../../components/ui/Badge';
 import { Table, Pagination, type Column } from '../../components/ui/Table';
 import {
@@ -15,6 +17,7 @@ import { logger } from '../../utils/logger';
 const PAGE_SIZE = 20;
 
 const AdminCategoriesPage: React.FC = () => {
+  const { confirm, confirmationDialog } = useConfirmation();
   const [categories, setCategories] = useState<CategoryAdmin[]>([]);
   const [loading, setLoading] = useState(true);
   const [page, setPage] = useState(1);
@@ -144,7 +147,7 @@ const AdminCategoriesPage: React.FC = () => {
 
   /** 禁用分类 */
   const handleDisable = async (cat: CategoryAdmin) => {
-    if (!window.confirm(`确定要禁用分类「${cat.name}」吗？\n\n禁用后该分类不再出现在前台选项中，但历史帖子仍保留该分类关联。`)) return;
+    if (!await confirm(`确定要禁用分类「${cat.name}」吗？\n\n禁用后该分类不再出现在前台选项中，但历史帖子仍保留该分类关联。`)) return;
     try {
       await adminApi.deleteCategory(cat.id);
       setToast({ message: `分类「${cat.name}」已禁用`, type: 'success' });
@@ -310,129 +313,123 @@ const AdminCategoriesPage: React.FC = () => {
         onChange={(p) => setPage(p)}
       />
 
-      {/* 新建/编辑面板 */}
-      {panelOpen && (
-        <Card variant="outlined" padding="md">
-          <div className="space-y-3">
-            <div className="flex items-center justify-between">
-              <h3 className="font-semibold text-ink">
-                {editingId === null ? '新建分类' : `编辑分类 #${editingId}`}
-              </h3>
-              <button onClick={closePanel} className="text-ink-muted hover:text-ink">
-                取消
-              </button>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-              {/* 名称 */}
-              <div>
-                <label className="block text-sm font-medium text-ink mb-1">
-                  分类名称 <span className="text-danger">*</span>
-                </label>
-                <input
-                  type="text"
-                  value={formData.name}
-                  onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                  placeholder="如：失物招领"
-                  className="w-full px-3 py-2 border border-line rounded-md text-sm text-ink bg-paper focus:outline-none focus:ring-2 focus:ring-lake/30 focus:border-lake"
-                />
-              </div>
-
-              {/* 编码（仅新建可编辑） */}
-              <div>
-                <label className="block text-sm font-medium text-ink mb-1">
-                  分类编码 <span className="text-danger">*</span>
-                  {editingId !== null && <span className="text-xs text-ink-muted ml-1">（不可修改）</span>}
-                </label>
-                <input
-                  type="text"
-                  value={editingId !== null ? (categories.find(c => c.id === editingId)?.code || '') : formData.code}
-                  onChange={(e) => setFormData({ ...formData, code: e.target.value.toLowerCase() })}
-                  placeholder="如：lost_found"
-                  disabled={editingId !== null}
-                  className="w-full px-3 py-2 border border-line rounded-md text-sm font-mono text-ink bg-paper focus:outline-none focus:ring-2 focus:ring-lake/30 focus:border-lake disabled:bg-mist/50 disabled:text-ink-muted"
-                />
-              </div>
-
-              {/* 图标 */}
-              <div>
-                <label className="block text-sm font-medium text-ink mb-1">
-                  图标 emoji <span className="text-danger">*</span>
-                </label>
-                <input
-                  type="text"
-                  value={formData.icon}
-                  onChange={(e) => setFormData({ ...formData, icon: e.target.value })}
-                  placeholder="如：📦"
-                  maxLength={10}
-                  className="w-full px-3 py-2 border border-line rounded-md text-sm text-ink bg-paper focus:outline-none focus:ring-2 focus:ring-lake/30 focus:border-lake"
-                />
-              </div>
-
-              {/* 有效天数 */}
-              <div>
-                <label className="block text-sm font-medium text-ink mb-1">默认有效天数</label>
-                <input
-                  type="number"
-                  value={formData.default_validity_days}
-                  onChange={(e) => setFormData({ ...formData, default_validity_days: parseInt(e.target.value) || 30 })}
-                  min={1}
-                  max={3650}
-                  className="w-full px-3 py-2 border border-line rounded-md text-sm text-ink bg-paper focus:outline-none focus:ring-2 focus:ring-lake/30 focus:border-lake"
-                />
-              </div>
-
-              {/* 排序 */}
-              <div>
-                <label className="block text-sm font-medium text-ink mb-1">排序权重</label>
-                <input
-                  type="number"
-                  value={formData.sort_order}
-                  onChange={(e) => setFormData({ ...formData, sort_order: parseInt(e.target.value) || 0 })}
-                  min={0}
-                  className="w-full px-3 py-2 border border-line rounded-md text-sm text-ink bg-paper focus:outline-none focus:ring-2 focus:ring-lake/30 focus:border-lake"
-                />
-              </div>
-
-              {/* 启用状态 */}
-              <div>
-                <label className="block text-sm font-medium text-ink mb-1">状态</label>
-                <button
-                  onClick={() => setFormData({ ...formData, is_active: !formData.is_active })}
-                  className={`w-full px-3 py-2 rounded-md text-sm border transition-colors ${
-                    formData.is_active
-                      ? 'border-grass bg-grass/10 text-grass'
-                      : 'border-danger bg-danger/10 text-danger'
-                  }`}
-                >
-                  {formData.is_active ? '启用' : '禁用'}
-                </button>
-              </div>
-            </div>
-
-            {/* 描述 */}
-            <div>
-              <label className="block text-sm font-medium text-ink mb-1">描述</label>
-              <textarea
-                value={formData.description || ''}
-                onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-                placeholder="分类描述（可选）"
-                rows={2}
-                maxLength={200}
-                className="w-full px-3 py-2 border border-line rounded-md text-sm text-ink bg-paper focus:outline-none focus:ring-2 focus:ring-lake/30 focus:border-lake resize-none"
-              />
-            </div>
-
-            {/* 操作按钮 */}
-            <div className="flex items-center justify-end gap-2">
-              <Button size="sm" variant="text" onClick={closePanel}>取消</Button>
-              <Button size="sm" variant="primary" onClick={handleSubmit} loading={submitting}>
-                {editingId === null ? '创建' : '保存'}
-              </Button>
-            </div>
+      <Modal
+        isOpen={panelOpen}
+        onClose={closePanel}
+        title={editingId === null ? '新建分类' : `编辑分类 #${editingId}`}
+        closeDisabled={submitting}
+        size="lg"
+        footer={
+          <div className="flex justify-end gap-2">
+            <Button variant="secondary" onClick={closePanel} disabled={submitting}>取消</Button>
+            <Button onClick={() => void handleSubmit()} loading={submitting}>
+              {editingId === null ? '创建' : '保存'}
+            </Button>
           </div>
-        </Card>
-      )}
+        }
+      >
+        <div className="space-y-3">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+          {/* 名称 */}
+          <div>
+            <label className="block text-sm font-medium text-ink mb-1">
+              分类名称 <span className="text-danger">*</span>
+            </label>
+            <input
+              type="text"
+              value={formData.name}
+              onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+              placeholder="如：失物招领"
+              className="w-full px-3 py-2 border border-line rounded-md text-sm text-ink bg-paper focus:outline-none focus:ring-2 focus:ring-lake/30 focus:border-lake"
+            />
+          </div>
+
+          {/* 编码（仅新建可编辑） */}
+          <div>
+            <label className="block text-sm font-medium text-ink mb-1">
+              分类编码 <span className="text-danger">*</span>
+              {editingId !== null && <span className="text-xs text-ink-muted ml-1">（不可修改）</span>}
+            </label>
+            <input
+              type="text"
+              value={editingId !== null ? (categories.find(c => c.id === editingId)?.code || '') : formData.code}
+              onChange={(e) => setFormData({ ...formData, code: e.target.value.toLowerCase() })}
+              placeholder="如：lost_found"
+              disabled={editingId !== null}
+              className="w-full px-3 py-2 border border-line rounded-md text-sm font-mono text-ink bg-paper focus:outline-none focus:ring-2 focus:ring-lake/30 focus:border-lake disabled:bg-mist/50 disabled:text-ink-muted"
+            />
+          </div>
+
+          {/* 图标 */}
+          <div>
+            <label className="block text-sm font-medium text-ink mb-1">
+              图标 emoji <span className="text-danger">*</span>
+            </label>
+            <input
+              type="text"
+              value={formData.icon}
+              onChange={(e) => setFormData({ ...formData, icon: e.target.value })}
+              placeholder="如：📦"
+              maxLength={10}
+              className="w-full px-3 py-2 border border-line rounded-md text-sm text-ink bg-paper focus:outline-none focus:ring-2 focus:ring-lake/30 focus:border-lake"
+            />
+          </div>
+
+          {/* 有效天数 */}
+          <div>
+            <label className="block text-sm font-medium text-ink mb-1">默认有效天数</label>
+            <input
+              type="number"
+              value={formData.default_validity_days}
+              onChange={(e) => setFormData({ ...formData, default_validity_days: parseInt(e.target.value) || 30 })}
+              min={1}
+              max={3650}
+              className="w-full px-3 py-2 border border-line rounded-md text-sm text-ink bg-paper focus:outline-none focus:ring-2 focus:ring-lake/30 focus:border-lake"
+            />
+          </div>
+
+          {/* 排序 */}
+          <div>
+            <label className="block text-sm font-medium text-ink mb-1">排序权重</label>
+            <input
+              type="number"
+              value={formData.sort_order}
+              onChange={(e) => setFormData({ ...formData, sort_order: parseInt(e.target.value) || 0 })}
+              min={0}
+              className="w-full px-3 py-2 border border-line rounded-md text-sm text-ink bg-paper focus:outline-none focus:ring-2 focus:ring-lake/30 focus:border-lake"
+            />
+          </div>
+
+          {/* 启用状态 */}
+          <div>
+            <label className="block text-sm font-medium text-ink mb-1">状态</label>
+            <button
+              onClick={() => setFormData({ ...formData, is_active: !formData.is_active })}
+              className={`w-full px-3 py-2 rounded-md text-sm border transition-colors ${
+                formData.is_active
+                  ? 'border-grass bg-grass/10 text-grass'
+                  : 'border-danger bg-danger/10 text-danger'
+              }`}
+            >
+              {formData.is_active ? '启用' : '禁用'}
+            </button>
+          </div>
+        </div>
+
+        {/* 描述 */}
+        <div>
+          <label className="block text-sm font-medium text-ink mb-1">描述</label>
+          <textarea
+            value={formData.description || ''}
+            onChange={(e) => setFormData({ ...formData, description: e.target.value })}
+            placeholder="分类描述（可选）"
+            rows={2}
+            maxLength={200}
+            className="w-full px-3 py-2 border border-line rounded-md text-sm text-ink bg-paper focus:outline-none focus:ring-2 focus:ring-lake/30 focus:border-lake resize-none"
+          />
+        </div>
+        </div>
+      </Modal>
 
       {/* Toast */}
       {toast && (
@@ -450,6 +447,7 @@ const AdminCategoriesPage: React.FC = () => {
           </div>
         </div>
       )}
+      {confirmationDialog}
     </div>
   );
 };

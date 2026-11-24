@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { safeReturnPath } from '../utils/returnNavigation';
 import { useAuthStore } from '../store/useAuthStore';
 import { useCampusStore } from '../store/useCampusStore';
 import { authApi } from '../services/auth';
@@ -24,7 +25,7 @@ const RegisterPage: React.FC = () => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' | 'warning' | 'info' } | null>(null);
-  const redirectTo = searchParams.get('redirect') || '/';
+  const redirectTo = safeReturnPath(searchParams.get('redirect'));
 
   useEffect(() => {
     if (schools.length > 0) return;
@@ -98,7 +99,7 @@ const RegisterPage: React.FC = () => {
             {error && <div role="alert" className="text-danger text-sm text-center bg-danger/8 rounded-[10px] py-2 px-3">{error}</div>}
             <Button type="submit" variant="primary" size="lg" loading={loading} className="w-full">{loading ? '注册中...' : '注册'}</Button>
           </form>
-          <p className="mt-5 text-center text-sm text-ink-muted">已有账号？<Link to="/login" className="text-lake font-medium hover:underline ml-1">立即登录</Link></p>
+          <p className="mt-5 text-center text-sm text-ink-muted">已有账号？<Link to={{ pathname: '/login', search: searchParams.toString() }} className="text-lake font-medium hover:underline ml-1">立即登录</Link></p>
         </Card>
       </div>
       {toast && <Toast message={toast.message} type={toast.type} onClose={() => setToast(null)} />}

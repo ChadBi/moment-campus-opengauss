@@ -1,3 +1,4 @@
+import { useConfirmation } from '../../components/ui/useConfirmation';
 import React, { useState, useEffect, useCallback } from 'react';
 import { Card } from '../../components/ui/Card';
 import { Button } from '../../components/ui/Button';
@@ -20,6 +21,7 @@ const ROLE_LABELS: Record<string, { label: string; variant: 'default' | 'info' |
 };
 
 const AdminUsersPage: React.FC = () => {
+  const { confirm, confirmationDialog } = useConfirmation();
   const { user: currentUser } = useAuthStore();
   const [users, setUsers] = useState<UserBrief[]>([]);
   const [loading, setLoading] = useState(true);
@@ -59,7 +61,7 @@ const AdminUsersPage: React.FC = () => {
       return;
     }
     const action = currentActive ? '禁用' : '启用';
-    if (!window.confirm(`确定要${action}该用户吗？`)) return;
+    if (!await confirm(`确定要${action}该用户吗？`)) return;
 
     try {
       await adminApi.toggleUserActive(userId, {
@@ -77,7 +79,7 @@ const AdminUsersPage: React.FC = () => {
   const handleBatchToggle = async (targetActive: boolean) => {
     if (selectedKeys.length === 0) return;
     const action = targetActive ? '启用' : '禁用';
-    if (!window.confirm(`确定要批量${action} ${selectedKeys.length} 个用户吗？`)) return;
+    if (!await confirm(`确定要批量${action} ${selectedKeys.length} 个用户吗？`)) return;
 
     setBatchLoading(true);
     try {
@@ -290,6 +292,7 @@ const AdminUsersPage: React.FC = () => {
           </div>
         </div>
       )}
+      {confirmationDialog}
     </div>
   );
 };

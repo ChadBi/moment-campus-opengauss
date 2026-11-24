@@ -486,67 +486,70 @@ const PlatformOverviewPage: React.FC = () => {
             {analytics.school_metrics.length === 0 ? (
               <p className="text-sm text-ink-muted text-center py-6">暂无学校数据</p>
             ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-sm">
-                  <thead>
-                    <tr className="border-b border-line text-ink-muted text-xs">
-                      <th className="text-left py-2 px-2">学校</th>
-                      <th className="text-right py-2 px-2">查看</th>
-                      <th className="text-right py-2 px-2">搜索</th>
-                      <th className="text-right py-2 px-2">提交</th>
-                      <th className="text-right py-2 px-2">公开</th>
-                      <th className="text-right py-2 px-2">搜索成功率</th>
-                      <th className="text-right py-2 px-2">零结果率</th>
-                      <th className="text-right py-2 px-2">AI 调用</th>
-                      <th className="text-right py-2 px-2">AI 降级率</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {analytics.school_metrics.map((sm) => (
-                      <tr key={sm.school_id} className="border-b border-line/60 last:border-0">
-                        <td className="py-2 px-2">
-                          <div className="flex items-center gap-1.5">
-                            <span className="font-medium text-ink">
-                              {sm.school_name || `#${sm.school_id}`}
-                            </span>
-                            {!sm.is_active && <Badge variant="danger">暂停</Badge>}
-                          </div>
-                          <p className="text-[11px] text-ink-muted">{sm.school_code}</p>
-                        </td>
-                        <td className="py-2 px-2 text-right text-ink">
-                          {formatNumber(sm.funnel_summary.school_viewed)}
-                        </td>
-                        <td className="py-2 px-2 text-right text-ink">
-                          {formatNumber(sm.funnel_summary.search_started)}
-                        </td>
-                        <td className="py-2 px-2 text-right text-ink">
-                          {formatNumber(sm.funnel_summary.post_submitted)}
-                        </td>
-                        <td className="py-2 px-2 text-right text-ink">
-                          {formatNumber(sm.funnel_summary.published)}
-                        </td>
-                        <td className="py-2 px-2 text-right">
-                          <span className={sm.search_success_rate >= 0.5 ? 'text-grass' : 'text-sun'}>
-                            {formatRate(sm.search_success_rate)}
-                          </span>
-                        </td>
-                        <td className="py-2 px-2 text-right">
-                          <span className={sm.search_zero_rate >= 0.3 ? 'text-danger' : 'text-ink'}>
-                            {formatRate(sm.search_zero_rate)}
-                          </span>
-                        </td>
-                        <td className="py-2 px-2 text-right text-ink">
-                          {formatNumber(sm.ai_calls)}
-                        </td>
-                        <td className="py-2 px-2 text-right">
-                          <span className={sm.ai_fallback_rate >= 0.5 ? 'text-danger' : sm.ai_fallback_rate >= 0.2 ? 'text-sun' : 'text-ink'}>
-                            {formatRate(sm.ai_fallback_rate)}
-                          </span>
-                        </td>
+              <div>
+                <p className="mb-2 text-xs text-ink-muted sm:hidden">表格超出屏幕时可横向滑动</p>
+                <div className="max-w-full overflow-x-auto" tabIndex={0} role="region" aria-label="各校聚合指标表格">
+                  <table className="w-full text-sm">
+                    <thead>
+                      <tr className="border-b border-line text-ink-muted text-xs">
+                        <th className="text-left py-2 px-2">学校</th>
+                        <th className="text-right py-2 px-2">查看</th>
+                        <th className="text-right py-2 px-2">搜索</th>
+                        <th className="text-right py-2 px-2">提交</th>
+                        <th className="text-right py-2 px-2">公开</th>
+                        <th className="text-right py-2 px-2">搜索成功率</th>
+                        <th className="text-right py-2 px-2">零结果率</th>
+                        <th className="text-right py-2 px-2">AI 调用</th>
+                        <th className="text-right py-2 px-2">AI 降级率</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
+                    </thead>
+                    <tbody>
+                      {analytics.school_metrics.map((sm) => (
+                        <tr key={sm.school_id} className="border-b border-line/60 last:border-0">
+                          <td className="py-2 px-2">
+                            <div className="flex items-center gap-1.5">
+                              <span className="font-medium text-ink">
+                                {sm.school_name || `#${sm.school_id}`}
+                              </span>
+                              {!sm.is_active && <Badge variant="danger">暂停</Badge>}
+                            </div>
+                            <p className="text-[11px] text-ink-muted">{sm.school_code}</p>
+                          </td>
+                          <td className="py-2 px-2 text-right text-ink">
+                            {formatNumber(sm.funnel_summary.school_viewed)}
+                          </td>
+                          <td className="py-2 px-2 text-right text-ink">
+                            {formatNumber(sm.funnel_summary.search_started)}
+                          </td>
+                          <td className="py-2 px-2 text-right text-ink">
+                            {formatNumber(sm.funnel_summary.post_submitted)}
+                          </td>
+                          <td className="py-2 px-2 text-right text-ink">
+                            {formatNumber(sm.funnel_summary.published)}
+                          </td>
+                          <td className="py-2 px-2 text-right">
+                            <span className={sm.search_success_rate >= 0.5 ? 'text-grass' : 'text-sun'}>
+                              {formatRate(sm.search_success_rate)}
+                            </span>
+                          </td>
+                          <td className="py-2 px-2 text-right">
+                            <span className={sm.search_zero_rate >= 0.3 ? 'text-danger' : 'text-ink'}>
+                              {formatRate(sm.search_zero_rate)}
+                            </span>
+                          </td>
+                          <td className="py-2 px-2 text-right text-ink">
+                            {formatNumber(sm.ai_calls)}
+                          </td>
+                          <td className="py-2 px-2 text-right">
+                            <span className={sm.ai_fallback_rate >= 0.5 ? 'text-danger' : sm.ai_fallback_rate >= 0.2 ? 'text-sun' : 'text-ink'}>
+                              {formatRate(sm.ai_fallback_rate)}
+                            </span>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
               </div>
             )}
             <p className="mt-3 text-[11px] text-ink-muted">

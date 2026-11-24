@@ -1,5 +1,5 @@
-import React, { useState, useEffect } from 'react';
-import { useNavigate, Outlet, useLocation } from 'react-router-dom';
+import React, { useState, useEffect, useRef } from 'react';
+import { Link, Navigate, useNavigate, Outlet, useLocation } from 'react-router-dom';
 import { useAuthStore } from '../../store/useAuthStore';
 import { authApi } from '../../services/auth';
 import { Avatar } from '../../components/ui/Avatar';
@@ -26,6 +26,8 @@ import {
   Wrench,
   Globe,
   BarChart3,
+  MessageCircle,
+  Bookmark,
 } from 'lucide-react';
 
 /** 管理员角色判断：admin 或 super_admin */
@@ -50,6 +52,8 @@ const MENU_ITEMS: MenuItem[] = [
   { path: '/admin/review', label: '内容审核', icon: FileText, crumb: '内容审核' },
   { path: '/admin/users', label: '用户管理', icon: Users, crumb: '用户管理' },
   { path: '/admin/reports', label: '举报管理', icon: Flag, crumb: '举报管理' },
+  { path: '/admin/feedback', label: '反馈管理', icon: MessageCircle, crumb: '反馈管理' },
+  { path: '/admin/topics', label: '专题管理', icon: Bookmark, crumb: '专题管理' },
   { path: '/admin/locations', label: '地点核验', icon: MapPin, crumb: '地点核验' },
   { path: '/admin/categories', label: '分类管理', icon: FolderTree, crumb: '分类管理' },
   { path: '/admin/logs', label: '操作日志', icon: ScrollText, crumb: '操作日志' },
@@ -72,29 +76,17 @@ const AdminDashboard: React.FC = () => {
   const { user, logout } = useAuthStore();
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
-  useEffect(() => {
-    if (!user || !isAdminRole(user.role)) {
-      navigate('/login');
-      return;
-    }
-    // 判断是否为平台专属路由
-    const isPlatformRoute = location.pathname.startsWith('/admin/platform') ||
-      location.pathname === '/admin/import' ||
-      location.pathname === '/admin/funnel' ||
-      location.pathname === '/admin/jobs';
+  const menuTriggerRef = useRef<HTMLButtonElement>(null);
+  const menuCloseRef = useRef<HTMLButtonElement>(null);
 
-    if (user.role === 'super_admin') {
-      // super_admin 访问校级管理路径时，自动重定向到平台运营首页
-      if (!isPlatformRoute) {
-        navigate('/admin/platform/overview', { replace: true });
-      }
-    } else {
-      // admin（校管理员）访问平台专属路由时，自动重定向回校级管理首页
-      if (isPlatformRoute) {
-        navigate('/admin', { replace: true });
-      }
-    }
-  }, [user, navigate, location.pathname]);
+  useEffect(() => {
+    if (sidebarOpen) menuCloseRef.current?.focus();
+  }, [sidebarOpen]);
+
+  const closeMenu = () => {
+    setSidebarOpen(false);
+    menuTriggerRef.current?.focus();
+  };
 
   // 路由变化时关闭移动端侧边栏（UI 同步需求，需在 effect 中 setState）
   useEffect(() => {
@@ -129,6 +121,15 @@ const AdminDashboard: React.FC = () => {
   }
 
   const isSuperAdmin = user.role === 'super_admin';
+  const path = location.pathname.replace(/\/$/, '');
+  const platformRoute = path === '/admin/platform'
+    || path.startsWith('/admin/platform/')
+    || ['/admin/import', '/admin/funnel', '/admin/jobs'].includes(path);
+
+  if (isSuperAdmin !== platformRoute) {
+    return <Navigate to={isSuperAdmin ? '/admin/platform/overview' : '/admin'} replace />;
+  }
+
   // 按角色过滤菜单项：
   // - super_admin：仅显示平台运营菜单
   // - admin：仅显示校级管理菜单
@@ -150,9 +151,10 @@ const AdminDashboard: React.FC = () => {
       </a>
 
       {/* ============ 移动端顶栏（含汉堡菜单） ============ */}
-      <div className="lg:hidden fixed top-0 left-0 right-0 z-50 bg-paper border-b border-line px-4 py-3 flex items-center justify-between">
+      <div className="lg:hidden fixed top-0 left-0 right-0 z-40 bg-paper border-b border-line px-4 py-3 flex items-center justify-between">
         <button
-          onClick={() => setSidebarOpen(!sidebarOpen)}
+          ref={menuTriggerRef}
+          onClick={() => sidebarOpen ? closeMenu() : setSidebarOpen(true)}
           className="p-2 hover:bg-mist/70 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-lake"
           aria-label="切换菜单"
           aria-expanded={sidebarOpen}
@@ -160,19 +162,35 @@ const AdminDashboard: React.FC = () => {
         >
           <Menu size={24} aria-hidden="true" />
         </button>
-        <h1 className="text-base font-bold text-ink">
+        <p className="text-base font-bold text-ink">
           {currentMenu?.label || '管理后台'}
-        </h1>
+        </p>
         <div className="w-10" />
       </div>
 
       {/* ============ 侧边栏（纯浅色 bg-paper） ============ */}
       <aside
         id="admin-sidebar"
-        className={`fixed top-0 left-0 z-40 h-screen w-64 bg-paper border-r border-line transition-transform lg:translate-x-0 ${
-          sidebarOpen ? 'translate-x-0' : '-translate-x-full'
+        data-admin-drawer-open={sidebarOpen || undefined}
+        className={`fixed left-0 top-0 z-[45] flex h-dvh w-64 max-w-[calc(100vw-2rem)] flex-col border-r border-line bg-paper motion-safe:transition-transform lg:visible lg:z-40 lg:translate-x-0 ${
+          sidebarOpen ? 'visible translate-x-0' : 'invisible -translate-x-full'
         }`}
         aria-label="管理后台导航"
+        onKeyDown={(event) => {
+          if (!sidebarOpen) return;
+          if (event.key === 'Escape') {
+            event.preventDefault();
+            closeMenu();
+          }
+          if (event.key !== 'Tab') return;
+          const controls = event.currentTarget.querySelectorAll<HTMLElement>('button:not(:disabled), a[href]');
+          const first = controls[0];
+          const last = controls[controls.length - 1];
+          if (event.shiftKey ? document.activeElement === first : document.activeElement === last) {
+            event.preventDefault();
+            (event.shiftKey ? last : first)?.focus();
+          }
+        }}
       >
         {/* 品牌区 */}
         <div className="flex items-center justify-between p-4 border-b border-line">
@@ -181,12 +199,13 @@ const AdminDashboard: React.FC = () => {
               <span className="font-display font-bold text-paper text-sm">此</span>
             </div>
             <div>
-              <h1 className="text-base font-bold text-ink leading-tight">管理后台</h1>
+              <p className="text-base font-bold text-ink leading-tight">管理后台</p>
               <p className="text-xs text-ink-muted">此刻校园 · Admin</p>
             </div>
           </div>
           <button
-            onClick={() => setSidebarOpen(false)}
+            ref={menuCloseRef}
+            onClick={closeMenu}
             className="lg:hidden p-1.5 hover:bg-mist/70 rounded-md focus:outline-none focus-visible:ring-2 focus-visible:ring-lake"
             aria-label="关闭菜单"
           >
@@ -196,17 +215,17 @@ const AdminDashboard: React.FC = () => {
 
         {/* 导航菜单 */}
         <nav
-          className="p-3 space-y-0.5 overflow-y-auto"
-          style={{ maxHeight: 'calc(100vh - 220px)' }}
+          className="min-h-0 flex-1 space-y-0.5 overflow-y-auto overscroll-contain p-3"
           aria-label="后台功能菜单"
         >
           {adminItems.map((item) => {
             const Icon = item.icon;
             const active = isActive(item.path);
             return (
-              <button
+              <Link
                 key={item.path}
-                onClick={() => navigate(item.path)}
+                to={item.path}
+                onClick={sidebarOpen ? closeMenu : undefined}
                 aria-current={active ? 'page' : undefined}
                 className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-md text-sm transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-lake focus-visible:ring-offset-1 ${
                   active
@@ -216,7 +235,7 @@ const AdminDashboard: React.FC = () => {
               >
                 <Icon size={18} aria-hidden="true" />
                 <span>{item.label}</span>
-              </button>
+              </Link>
             );
           })}
           {platformItems.length > 0 && (
@@ -230,9 +249,10 @@ const AdminDashboard: React.FC = () => {
                 const Icon = item.icon;
                 const active = isActive(item.path);
                 return (
-                  <button
+                  <Link
                     key={item.path}
-                    onClick={() => navigate(item.path)}
+                    to={item.path}
+                    onClick={sidebarOpen ? closeMenu : undefined}
                     aria-current={active ? 'page' : undefined}
                     className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-md text-sm transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-lake focus-visible:ring-offset-1 ${
                       active
@@ -242,7 +262,7 @@ const AdminDashboard: React.FC = () => {
                   >
                     <Icon size={18} aria-hidden="true" />
                     <span>{item.label}</span>
-                  </button>
+                  </Link>
                 );
               })}
             </>
@@ -250,7 +270,7 @@ const AdminDashboard: React.FC = () => {
         </nav>
 
         {/* 底部用户区 */}
-        <div className="absolute bottom-0 left-0 right-0 p-3 border-t border-line bg-paper">
+        <div className="shrink-0 border-t border-line bg-paper p-3">
           <div className="flex items-center gap-2.5 mb-2.5">
             <Avatar
               src={user.avatar_url}
@@ -266,6 +286,9 @@ const AdminDashboard: React.FC = () => {
               </Badge>
             </div>
           </div>
+          <Link to="/map" className="flex min-h-9 items-center justify-center rounded-md text-xs font-medium text-lake hover:bg-paper-hover focus-visible:outline focus-visible:outline-lake">
+            返回校园
+          </Link>
           <Button
             variant="text"
             size="sm"
@@ -281,8 +304,8 @@ const AdminDashboard: React.FC = () => {
       {/* 移动端遮罩 */}
       {sidebarOpen && (
         <div
-          className="fixed inset-0 z-30 bg-black/50 lg:hidden"
-          onClick={() => setSidebarOpen(false)}
+          className="fixed inset-0 z-[44] bg-black/50 lg:hidden"
+          onClick={closeMenu}
           aria-hidden="true"
         />
       )}
@@ -290,7 +313,7 @@ const AdminDashboard: React.FC = () => {
       {/* ============ 主内容区 ============ */}
       <main
         id="admin-main-content"
-        className="lg:ml-64 pt-14 lg:pt-0 min-h-screen flex flex-col"
+        className="flex min-h-screen min-w-0 flex-col pt-14 lg:ml-64 lg:pt-0"
         tabIndex={-1}
       >
         {/* 桌面端顶栏：面包屑 */}
@@ -313,7 +336,7 @@ const AdminDashboard: React.FC = () => {
         </header>
 
         {/* 页面内容 */}
-        <div className="flex-1 p-4 lg:p-6">
+        <div className="min-w-0 flex-1 p-4 lg:p-6">
           <Outlet />
         </div>
       </main>

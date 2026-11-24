@@ -1,3 +1,4 @@
+import { useConfirmation } from '../../components/ui/useConfirmation';
 import React, { useState, useEffect, useCallback, useEffectEvent } from 'react';
 import {
   adminApi,
@@ -44,6 +45,7 @@ const STATUS_LABEL: Record<string, string> = {
 };
 
 const AdminTopicsPage: React.FC = () => {
+  const { confirm, confirmationDialog } = useConfirmation();
   const schoolKey = useSchoolQueryKey();
   const [topics, setTopics] = useState<TopicAdmin[]>([]);
   const [loading, setLoading] = useState(true);
@@ -175,7 +177,7 @@ const AdminTopicsPage: React.FC = () => {
 
   /** 上下线 */
   const handlePublish = async (topic: TopicAdmin) => {
-    if (!window.confirm(`确定要上线专题「${topic.title}」吗？\n\n上线后用户端可见。`)) return;
+    if (!await confirm(`确定要上线专题「${topic.title}」吗？\n\n上线后用户端可见。`)) return;
     try {
       await adminApi.publishTopic(topic.id);
       setToast({ message: `专题「${topic.title}」已上线`, type: 'success' });
@@ -187,7 +189,7 @@ const AdminTopicsPage: React.FC = () => {
   };
 
   const handleArchive = async (topic: TopicAdmin) => {
-    if (!window.confirm(`确定要下线专题「${topic.title}」吗？\n\n下线后用户端不再可见，但保留数据。`)) return;
+    if (!await confirm(`确定要下线专题「${topic.title}」吗？\n\n下线后用户端不再可见，但保留数据。`)) return;
     try {
       await adminApi.archiveTopic(topic.id);
       setToast({ message: `专题「${topic.title}」已下线`, type: 'success' });
@@ -200,7 +202,7 @@ const AdminTopicsPage: React.FC = () => {
 
   /** 删除 */
   const handleDelete = async (topic: TopicAdmin) => {
-    if (!window.confirm(`确定要删除专题「${topic.title}」吗？\n\n删除后不可恢复，关联帖子将一并移除。`)) return;
+    if (!await confirm(`确定要删除专题「${topic.title}」吗？\n\n删除后不可恢复，关联帖子将一并移除。`)) return;
     try {
       await adminApi.deleteTopic(topic.id);
       setToast({ message: `专题「${topic.title}」已删除`, type: 'success' });
@@ -217,7 +219,7 @@ const AdminTopicsPage: React.FC = () => {
       setToast({ message: '当前列表无专题可排序', type: 'warning' });
       return;
     }
-    if (!window.confirm('确定要将当前列表的专题按显示顺序批量写入排序吗？')) return;
+    if (!await confirm('确定要将当前列表的专题按显示顺序批量写入排序吗？')) return;
     try {
       const items = topics.map((t, idx) => ({ id: t.id, sort_order: idx }));
       await adminApi.sortTopics(items);
@@ -300,7 +302,7 @@ const AdminTopicsPage: React.FC = () => {
   /** 从专题移除帖子 */
   const handleRemovePost = async (postId: number) => {
     if (!arrangingTopic) return;
-    if (!window.confirm('确定要从专题中移除该帖子吗？')) return;
+    if (!await confirm('确定要从专题中移除该帖子吗？')) return;
     try {
       const detail = await adminApi.removePostFromTopic(arrangingTopic.id, postId);
       setArrangingTopic(detail);
@@ -766,6 +768,7 @@ const AdminTopicsPage: React.FC = () => {
           </div>
         </div>
       )}
+      {confirmationDialog}
     </div>
   );
 };

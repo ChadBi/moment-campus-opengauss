@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { safeReturnPath } from '../utils/returnNavigation';
 import { useAuthStore } from '../store/useAuthStore';
 import { authApi } from '../services/auth';
 import { Input } from '../components/ui/Input';
@@ -22,10 +23,7 @@ const LoginPage: React.FC = () => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' | 'warning' | 'info' } | null>(null);
-  const rawRedirect = searchParams.get('redirect') || '/';
-  // 过滤掉指向公开页面（如/login、/register）的redirect，避免登录后跳回登录页
-  const PUBLIC_PATHS = ['/login', '/register'];
-  const redirectTo = PUBLIC_PATHS.includes(rawRedirect.split('?')[0]) ? '/' : rawRedirect;
+  const redirectTo = safeReturnPath(searchParams.get('redirect'));
 
   useEffect(() => {
     if (cooldown <= 0) return;
@@ -119,7 +117,7 @@ const LoginPage: React.FC = () => {
           </form>
 
           <div className="mt-5 flex items-center justify-between text-sm">
-            <Link to="/register" className="text-lake font-medium hover:underline">还没有账号？立即注册</Link>
+            <Link to={{ pathname: '/register', search: searchParams.toString() }} className="text-lake font-medium hover:underline">还没有账号？立即注册</Link>
             <span className="text-ink-muted text-xs">手机号是唯一登录凭证</span>
           </div>
           <button type="button" onClick={() => navigate('/')} className="mt-4 w-full flex items-center justify-center gap-1.5 text-sm text-ink-muted hover:text-ink py-2"><ArrowLeft size={14} />以访客身份继续浏览</button>

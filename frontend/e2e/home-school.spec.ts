@@ -77,6 +77,17 @@ test('学校参数同步保留个人中心分区和其他参数', async ({ page 
   );
 });
 
+test('游客的个人中心链接保留原学校与账户分区', async ({ page }) => {
+  await mockDirectory(page);
+  const target = '/profile?school=pku#account-settings';
+  await page.goto(target);
+  await expect(page).toHaveURL((url) =>
+    url.pathname === '/login'
+    && url.searchParams.get('school') === pku.code
+    && url.searchParams.get('redirect') === target
+  );
+});
+
 test('登录页保留返回帖子所需的校区参数', async ({ page }) => {
   await mockDirectory(page);
   const redirect = '/posts/42?school=jiangnan';
