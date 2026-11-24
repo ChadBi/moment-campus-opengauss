@@ -14,7 +14,7 @@ interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
 
 const variantStyles: Record<ButtonVariant, string> = {
   primary:
-    'bg-lamp text-white shadow-lamp hover:bg-lamp-dark active:scale-[0.98] active:bg-lamp-dark',
+    'bg-lamp text-white hover:bg-lamp-dark active:scale-[0.98] active:bg-lamp-dark',
   secondary:
     'bg-paper-hover text-lake hover:bg-line active:scale-[0.98]',
   text:
@@ -44,7 +44,7 @@ export const Button: React.FC<ButtonProps> = ({
   ...props
 }) => {
   const baseStyles =
-    'inline-flex items-center justify-center font-medium font-sans transition-[transform,background-color,box-shadow,border-color] duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] focus:outline-none focus-visible:ring-2 focus-visible:ring-lamp/40';
+    'inline-flex items-center justify-center font-medium font-sans transition-[transform,background-color,box-shadow,border-color] duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] focus:outline-none focus-visible:ring-2 focus-visible:ring-lake focus-visible:ring-offset-2';
   const variantStyle = variantStyles[variant];
   const sizeStyle = sizeStyles[size];
   const disabledStyle = (disabled || loading)
@@ -54,11 +54,12 @@ export const Button: React.FC<ButtonProps> = ({
   return (
     <button
       className={`${baseStyles} ${variantStyle} ${sizeStyle} ${disabledStyle} ${className}`}
+      aria-busy={loading || undefined}
       disabled={disabled || loading}
       {...props}
     >
       {loading ? (
-        <Loader2 className="animate-spin" size={size === 'sm' ? 14 : size === 'md' ? 16 : 18} />
+        <Loader2 aria-hidden="true" className="motion-safe:animate-spin" size={size === 'sm' ? 14 : size === 'md' ? 16 : 18} />
       ) : icon ? (
         <span className="flex-shrink-0">{icon}</span>
       ) : null}

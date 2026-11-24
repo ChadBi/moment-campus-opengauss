@@ -79,7 +79,7 @@ export const InstallPrompt: React.FC = () => {
       role="dialog"
       aria-labelledby="install-title"
       aria-describedby="install-desc"
-      className="fixed bottom-4 right-4 left-4 sm:left-auto z-[85] max-w-[400px] sm:w-[360px] bg-paper text-ink rounded-[14px] shadow-lamp border border-line/60 overflow-hidden route-fade-enter"
+      className="fixed bottom-[calc(4.25rem+env(safe-area-inset-bottom))] right-4 md:bottom-4 left-4 sm:left-auto z-40 max-w-[400px] sm:w-[360px] bg-paper text-ink rounded-[14px] shadow-lg border border-line/60 overflow-hidden route-fade-enter"
     >
       <div className="p-4">
         <div className="flex items-start gap-3">

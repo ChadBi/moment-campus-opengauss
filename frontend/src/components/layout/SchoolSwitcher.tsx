@@ -36,7 +36,7 @@ export const SchoolSwitcher: React.FC = () => {
   const { isAuthenticated, user } = useAuthStore();
   const switchSchool = useSwitchSchool();
   const [open, setOpen] = useState(false);
-  const [switchModalOpen, setSwitchModalOpen] = useState(false);
+  const [targetSchoolCode, setTargetSchoolCode] = useState<string | null>(null);
   const dropdownRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   // UX-01.7: 当前聚焦选项索引（-1 表示未聚焦任何选项）
@@ -62,9 +62,7 @@ export const SchoolSwitcher: React.FC = () => {
     if (open) {
       const idx = schools.findIndex((s) => s.id === currentSchoolId);
       requestAnimationFrame(() => {
-        if (idx >= 0 && optionRefs.current[idx]) {
-          optionRefs.current[idx]?.focus();
-        }
+        optionRefs.current[Math.max(0, idx)]?.focus();
       });
     }
   }, [open, schools, currentSchoolId]);
@@ -156,7 +154,7 @@ export const SchoolSwitcher: React.FC = () => {
           }
           await switchSchool(code);
         } else {
-          setSwitchModalOpen(true);
+          setTargetSchoolCode(code);
         }
         return;
       }
@@ -186,7 +184,7 @@ export const SchoolSwitcher: React.FC = () => {
   const listboxId = 'school-switcher-listbox';
 
   return (
-    <div className="relative" ref={dropdownRef}>
+    <div className="md:relative" ref={dropdownRef}>
       <button
         ref={triggerRef}
         id={triggerId}
@@ -224,12 +222,12 @@ export const SchoolSwitcher: React.FC = () => {
           id={listboxId}
           role="listbox"
           aria-labelledby={triggerId}
-          className="fixed inset-x-3 top-full mt-1 md:absolute md:left-0 md:right-auto md:min-w-[240px] md:max-w-[320px] bg-paper border border-line/80 rounded-[12px] shadow-lg overflow-hidden z-50"
+          className="absolute inset-x-3 top-full mt-1 md:left-0 md:right-auto md:min-w-[240px] md:max-w-[320px] bg-paper border border-line/80 rounded-[12px] shadow-lg overflow-hidden z-50"
         >
           <div className="px-3 py-2 border-b border-line/40 text-xs text-ink-muted">
             {loadingSchools ? '加载学校列表…' : '切换学校（按方向键选择，回车确认，Esc 关闭）'}
           </div>
-          <ul className="max-h-[320px] overflow-y-auto py-1">
+          <ul className="max-h-[min(20rem,calc(100dvh-12rem))] overflow-y-auto overscroll-contain py-1">
             {schools.map((s, idx) => {
               const isCurrent = s.id === currentSchoolId;
               const membership = memberships.find((m) => m.school_id === s.id);
@@ -292,8 +290,9 @@ export const SchoolSwitcher: React.FC = () => {
 
       {/* UC-01: 普通用户切换学校确认浮窗 */}
       <SwitchSchoolModal
-        isOpen={switchModalOpen}
-        onClose={() => setSwitchModalOpen(false)}
+        isOpen={targetSchoolCode !== null}
+        initialSchoolCode={targetSchoolCode ?? undefined}
+        onClose={() => setTargetSchoolCode(null)}
       />
     </div>
   );

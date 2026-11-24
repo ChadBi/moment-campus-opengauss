@@ -52,8 +52,8 @@ export const schoolsApi = {
   },
 
   /** 当前用户加入的学校列表（需登录） */
-  listMyMemberships: async (): Promise<Membership[]> => {
-    const response = await api.get('/me/memberships');
+  listMyMemberships: async (signal?: AbortSignal): Promise<Membership[]> => {
+    const response = await api.get('/me/memberships', { signal });
     return response.data;
   },
 

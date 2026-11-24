@@ -42,66 +42,49 @@ test('搜索分类加载失败后可重试恢复', async ({ page }) => {
   expect(attempts).toBeGreaterThan(failedAttempts);
 });
 
-test('地图分类与 marker 错误均可重试恢复', async ({ page }) => {
-  let categoryAttempts = 0;
-  let markerAttempts = 0;
-  let categoriesShouldFail = true;
-  let markersShouldFail = true;
-  await page.route('**/api/v1/categories', async (route) => {
-    categoryAttempts += 1;
-    if (categoriesShouldFail) {
-      await route.fulfill({ status: 500, contentType: 'application/json', body: '{"detail":"failed"}' });
-      return;
-    }
-    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(categories.jiangnan) });
+test('地图降级列表可重试加载地点', async ({ page }) => {
+  await page.addInitScript(() => {
+    const getContext = HTMLCanvasElement.prototype.getContext;
+    Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', {
+      value: function (this: HTMLCanvasElement, id: string, ...args: unknown[]) {
+        return id.includes('webgl') ? null : Reflect.apply(getContext, this, [id, ...args]);
+      },
+    });
   });
-  await page.route('**/api/v1/map/markers**', async (route) => {
-    markerAttempts += 1;
-    if (markersShouldFail) {
-      await route.fulfill({ status: 500, contentType: 'application/json', body: '{"detail":"failed"}' });
-      return;
-    }
-    await route.fulfill({ status: 200, contentType: 'application/json', body: '{"markers":[]}' });
-  });
+  let available = false;
+  await page.route('**/api/v1/locations', (route) => available
+    ? route.fulfill({ json: [{
+        id: 1, school_id: 1, name: '江南食堂', avg_score: 0, rating_count: 0, review_count: 0,
+        latitude: 31.48, longitude: 120.27, location_category: 'dining', is_verified: true,
+      }] })
+    : route.fulfill({ status: 500, json: { detail: '地点暂时无法加载' } }),
+  );
 
   await page.goto('/map?school=jiangnan');
-  await expect(page.getByRole('button', { name: '重试分类' })).toBeVisible();
-  const failedCategoryAttempts = categoryAttempts;
-  categoriesShouldFail = false;
-  await page.getByRole('button', { name: '重试分类' }).click();
-  await expect(page.getByRole('button', { name: '江南分类' })).toBeVisible();
-  await expect(page.getByText('地图信息加载失败')).toBeVisible();
-  const failedMarkerAttempts = markerAttempts;
-  markersShouldFail = false;
-  await page.getByText('地图信息加载失败').locator('..').getByRole('button', { name: '重试' }).click();
-  await expect(page.getByText('地图信息加载失败')).toHaveCount(0);
-  expect(categoryAttempts).toBeGreaterThan(failedCategoryAttempts);
-  expect(markerAttempts).toBeGreaterThan(failedMarkerAttempts);
+  await expect(page.getByText('地点加载失败')).toBeVisible();
+  available = true;
+  await page.getByRole('button', { name: '重试', exact: true }).click();
+  await expect(page.getByRole('button', { name: /江南食堂/ })).toBeVisible();
+  await expect(page.getByText('地点加载失败')).toHaveCount(0);
 });
 
-test('切换学校立即清除旧分类并按新学校请求', async ({ page }) => {
+test('搜索切校后清除旧校分类并按新校请求', async ({ page }) => {
   const categoryHeaders: string[] = [];
   await page.route('**/api/v1/categories', async (route) => {
     const schoolCode = await route.request().headerValue('x-school-code') ?? '';
     categoryHeaders.push(schoolCode);
-    if (schoolCode === 'fudan') await new Promise((resolve) => setTimeout(resolve, 500));
-    const items = schoolCode === 'fudan' ? categories.fudan : categories.jiangnan;
-    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(items) });
+    return route.fulfill({ json: schoolCode === 'fudan' ? categories.fudan : categories.jiangnan });
   });
-  await page.route('**/api/v1/map/markers**', async (route) => {
-    await route.fulfill({ status: 200, contentType: 'application/json', body: '{"markers":[]}' });
-  });
+  await page.goto('/search?school=jiangnan');
+  await page.getByRole('button', { name: /^筛选/ }).click();
+  const jiangnanOption = page.getByRole('option', { name: /江南分类/ });
+  await expect(jiangnanOption).toHaveCount(1);
 
-  await page.goto('/map?school=jiangnan');
-  const jiangnanButton = page.getByRole('button', { name: '江南分类' });
-  await expect(jiangnanButton).toBeVisible();
-  const jiangnanStyle = await jiangnanButton.getAttribute('style');
-  await page.goto('/map?school=fudan');
-  await expect(jiangnanButton).toHaveCount(0);
-  await expect(page.getByText('分类加载中...')).toBeVisible();
-  const fudanButton = page.getByRole('button', { name: '复旦分类' });
-  await expect(fudanButton).toBeVisible();
-  expect(await fudanButton.getAttribute('style')).toBe(jiangnanStyle);
+  await page.getByRole('button', { name: /当前学校：江南大学/ }).click();
+  await page.getByRole('option', { name: /复旦大学/ }).click();
+  await page.getByRole('button', { name: /^筛选/ }).click();
+  await expect(jiangnanOption).toHaveCount(0);
+  await expect(page.getByRole('option', { name: /复旦分类/ })).toHaveCount(1);
   expect(categoryHeaders).toContain('jiangnan');
   expect(categoryHeaders).toContain('fudan');
 });

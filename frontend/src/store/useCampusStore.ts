@@ -99,6 +99,8 @@ interface CampusState {
   ensureValidSchool: () => void;
 }
 
+let publicSettingsRequest = 0;
+
 export const useCampusStore = create<CampusState>()(
   persist(
     (set, get) => ({
@@ -121,14 +123,17 @@ export const useCampusStore = create<CampusState>()(
       fetchPublicSettings: async () => {
         const { currentSchoolId } = get();
         if (currentSchoolId === null) return;
+        const request = ++publicSettingsRequest;
+        const isCurrent = () => publicSettingsRequest === request && get().currentSchoolId === currentSchoolId;
+
+        set({ publicSettingsLoading: true });
         try {
-          set({ publicSettingsLoading: true });
           const response = await api.get('/schools/current/settings');
-          set({ publicSettings: response.data });
+          if (isCurrent()) set({ publicSettings: response.data });
         } catch {
-          // 失败不阻塞，保留 null，selector 会走默认值
+          // 失败时继续使用当前学校的默认设置。
         } finally {
-          set({ publicSettingsLoading: false });
+          if (isCurrent()) set({ publicSettingsLoading: false });
         }
       },
 
@@ -166,6 +171,7 @@ export const useCampusStore = create<CampusState>()(
           schools: [],
           memberships: [],
           publicSettings: null,
+          publicSettingsLoading: false,
         }),
 
       setSchools: (schools) => set({ schools }),

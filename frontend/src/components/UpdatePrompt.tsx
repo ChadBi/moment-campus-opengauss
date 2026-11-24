@@ -35,7 +35,7 @@ const DismissibleUpdatePrompt: React.FC<{
       role="alertdialog"
       aria-labelledby="update-title"
       aria-describedby="update-desc"
-      className="fixed bottom-4 right-4 left-4 sm:left-auto z-[90] max-w-[400px] sm:w-[360px] bg-ink text-paper rounded-[14px] shadow-lamp border border-white/10 overflow-hidden route-fade-enter"
+      className="fixed bottom-[calc(4.25rem+env(safe-area-inset-bottom))] right-4 md:bottom-4 left-4 sm:left-auto z-40 max-w-[400px] sm:w-[360px] bg-ink text-paper rounded-[14px] shadow-lg border border-white/10 overflow-hidden route-fade-enter"
     >
       <div className="p-4">
         <div className="flex items-start gap-3">

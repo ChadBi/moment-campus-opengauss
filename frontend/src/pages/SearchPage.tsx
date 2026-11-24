@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { searchApi, type SearchSort, type SearchStatusFilter } from '../services/search';
 import { categoriesApi, type CategoryListItem, type LocationListItem } from '../services/categories';
@@ -156,6 +156,17 @@ const SearchPageContent: React.FC = () => {
   const { showToast } = useUIStore();
   const currentSchoolId = useCampusStore((s) => s.currentSchoolId);
   const currentSchoolCode = useCampusStore((s) => s.currentSchoolCode);
+
+  const active = useRef(false);
+  useEffect(() => {
+    active.current = true;
+    return () => { active.current = false; };
+  }, []);
+
+  const isCurrentSearchContext = useCallback(
+    () => active.current && useCampusStore.getState().currentSchoolId === currentSchoolId,
+    [currentSchoolId],
+  );
 
   // ===== UX-01.1: 最近搜索（按学校 code 分键） =====
   const [recentState, setRecentState] = useState(() => ({
@@ -403,6 +414,7 @@ const SearchPageContent: React.FC = () => {
       try {
         const params = buildParams(pageOverride);
         const data = await searchApi.search(params);
+        if (!isCurrentSearchContext()) return;
         if (append) {
           setPosts((prev) => [...prev, ...data.items]);
         } else {
@@ -426,6 +438,7 @@ const SearchPageContent: React.FC = () => {
           if (kw) recordRecentSearch(kw, 'normal');
         }
       } catch (err: unknown) {
+        if (!isCurrentSearchContext()) return;
         const e = err as { response?: { data?: { detail?: string } }; message?: string };
         const msg = e?.response?.data?.detail || e?.message || '搜索失败，请稍后重试';
         setError(msg);
@@ -437,11 +450,13 @@ const SearchPageContent: React.FC = () => {
           setHasMore(false);
         }
       } finally {
-        setLoading(false);
-        setLoadingMore(false);
+        if (isCurrentSearchContext()) {
+          setLoading(false);
+          setLoadingMore(false);
+        }
       }
     },
-    [buildParams, showToast, syncUrlParams, recordRecentSearch, keyword]
+    [buildParams, showToast, syncUrlParams, recordRecentSearch, keyword, isCurrentSearchContext]
   );
 
   // ===== AI 搜索执行 =====
@@ -476,6 +491,7 @@ const SearchPageContent: React.FC = () => {
           }
         }
         const data: AISearchResponse = await searchApi.aiSearch(payload);
+        if (!isCurrentSearchContext()) return;
         if (append) {
           setPosts((prev) => [...prev, ...data.items]);
         } else {
@@ -499,6 +515,7 @@ const SearchPageContent: React.FC = () => {
           recordRecentSearch(query, 'ai');
         }
       } catch (err: unknown) {
+        if (!isCurrentSearchContext()) return;
         const e = err as { response?: { data?: { detail?: string } }; message?: string };
         const msg = e?.response?.data?.detail || e?.message || 'AI 搜索失败，请稍后重试';
         setError(msg);
@@ -510,11 +527,13 @@ const SearchPageContent: React.FC = () => {
           setHasMore(false);
         }
       } finally {
-        setLoading(false);
-        setLoadingMore(false);
+        if (isCurrentSearchContext()) {
+          setLoading(false);
+          setLoadingMore(false);
+        }
       }
     },
-    [aiQuery, aiEdited, aiOverrides, showToast, syncUrlParams, recordRecentSearch]
+    [aiQuery, aiEdited, aiOverrides, showToast, syncUrlParams, recordRecentSearch, isCurrentSearchContext]
   );
 
   // ===== 统一搜索入口（按模式分发） =====

@@ -30,7 +30,8 @@ export const Toast: React.FC<ToastProps> = ({
 
   return (
     <div
-      className={`fixed bottom-6 left-1/2 -translate-x-1/2 z-50 flex items-center gap-3 px-4 py-3 rounded-[10px] shadow-toast max-w-[90vw] animate-fade-in bg-paper border border-line/80`}
+      role={type === 'error' ? 'alert' : 'status'}
+      className={`fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom))] left-1/2 z-[65] -translate-x-1/2 md:bottom-6 flex items-center gap-3 px-4 py-3 rounded-[10px] shadow-toast max-w-[90vw] animate-fade-in bg-paper border border-line/80`}
     >
       {iconMap[type]}
       <p className="text-sm text-ink flex-1 font-sans">{message}</p>

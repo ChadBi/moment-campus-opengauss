@@ -83,12 +83,12 @@ export function useSchoolSync(): void {
   // ----------------------------------------------------------
   useQuery({
     queryKey: ['memberships', user?.id ?? 'anonymous'],
-    queryFn: async () => {
+    queryFn: async ({ signal }) => {
       if (!isAuthenticated) return [];
       setLoadingMemberships(true);
       try {
-        const list = await schoolsApi.listMyMemberships();
-        setMemberships(list);
+        const list = await schoolsApi.listMyMemberships(signal);
+        if (!signal.aborted) setMemberships(list);
         return list;
       } finally {
         setLoadingMemberships(false);
@@ -311,43 +311,49 @@ export function useSchoolSync(): void {
  * - 由调用方决定是否同时调用 PUT /me/default-school
  */
 export function useSwitchSchool() {
-  const [, setSearchParams] = useSearchParams();
+  const { pathname, search, hash } = useLocation();
+  const navigate = useNavigate();
   const { showToast } = useUIStore();
 
   return useCallback(
     async (code: string, setAsDefault = false) => {
-      // ACC-01.4: 普通用户切换前校验是否有目标学校 membership
-      // super_admin 可访问所有学校，不校验
-      const isSuperAdmin = useAuthStore.getState().user?.role === 'super_admin';
-      if (!isSuperAdmin) {
-        const { memberships } = useCampusStore.getState();
-        const hasAccess = memberships.some(
-          (m) => m.school.code === code && m.status === 'active'
-        );
-        if (!hasAccess) {
-          showToast('您没有该学校的访问权限', 'error');
-          return;
-        }
+      const { isAuthenticated, user } = useAuthStore.getState();
+      const { schools, memberships, currentSchoolCode, setCurrentSchool } = useCampusStore.getState();
+      const target = schools.find((school) => school.code === code);
+      if (!target) return;
+
+      if (isAuthenticated && user?.role !== 'super_admin' && !memberships.some(
+        (membership) => membership.school.code === code && membership.status === 'active',
+      )) {
+        showToast('您没有该学校的访问权限', 'error');
+        return;
       }
 
-      // 写入 URL 触发 useSchoolSync 中的切换 effect
-      const next = new URLSearchParams(window.location.search);
+      const next = new URLSearchParams(search);
       next.set('school', code);
-      setSearchParams(next, { replace: false });
 
-      if (setAsDefault) {
+      // 详情和编辑参数绑定原学校，切校后回到目标学校的对应入口。
+      const listPath = pathname.match(/^\/(posts|locations|topics)\/[^/]+\/?$/)?.[1];
+      const destination = listPath === 'posts' ? '/home' : listPath ? `/${listPath}` : pathname;
+      if (destination === '/map' || destination === '/locations') next.delete('location');
+      if (destination === '/search') {
+        next.delete('category_id');
+        next.delete('location_id');
+      }
+      if (destination === '/publish') next.delete('edit');
+
+      navigate({ pathname: destination, search: next.toString(), hash: destination === pathname ? hash : '' });
+      if (currentSchoolCode !== code) setCurrentSchool(target);
+
+      if (isAuthenticated && setAsDefault) {
         try {
-          const schools = useCampusStore.getState().schools;
-          const target = schools.find((s) => s.code === code);
-          if (target) {
-            await schoolsApi.setDefaultSchool(target.id);
-            showToast(`已将 ${target.name} 设为默认学校`, 'success');
-          }
+          await schoolsApi.setDefaultSchool(target.id);
+          showToast(`已将 ${target.name} 设为默认学校`, 'success');
         } catch {
           showToast('设置默认学校失败，请稍后重试', 'error');
         }
       }
     },
-    [setSearchParams, showToast]
+    [hash, navigate, pathname, search, showToast],
   );
 }

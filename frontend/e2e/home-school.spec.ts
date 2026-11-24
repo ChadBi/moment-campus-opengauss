@@ -96,3 +96,105 @@ test('登录页保留返回帖子所需的校区参数', async ({ page }) => {
   await expect(page).toHaveURL((url) => url.pathname === '/posts/42' && url.searchParams.get('school') === jiangnan.code);
   await expect(page.getByRole('link', { name: /个人中心/ })).toBeVisible();
 });
+
+test('游客切校保留搜索词，旧校搜索响应无法覆盖新校', async ({ page }) => {
+  await mockDirectory(page);
+  let joins = 0;
+  await page.route('**/api/v1/schools/*/join', (route) => {
+    joins += 1;
+    return route.fulfill({ status: 401, json: { detail: '游客不应加入学校' } });
+  });
+
+  let releaseOldSearch!: () => void;
+  const waitForSwitch = new Promise<void>((resolve) => { releaseOldSearch = resolve; });
+  const searchApi = /\/api\/v1\/search(?:\?.*)?$/;
+  await page.route(searchApi, async (route) => {
+    if (await route.request().headerValue('x-school-code') === jiangnan.code) await waitForSwitch;
+    await route.fulfill({ json: { items: [], total: 0, page: 1, page_size: 20, total_pages: 0, has_more: false } });
+  });
+
+  const pending = page.waitForRequest(searchApi);
+  await page.goto('/search?school=jiangnan&keyword=图书馆&location_id=42&category_id=12');
+  const oldRequest = await pending;
+  try {
+    await page.getByRole('button', { name: /当前学校：江南大学/ }).click();
+    await page.getByRole('option', { name: /北京大学/ }).click();
+    await expect(page.getByRole('button', { name: /当前学校：北京大学/ })).toBeVisible();
+  } finally {
+    releaseOldSearch();
+  }
+
+  const oldResponse = await oldRequest.response();
+  await oldResponse?.finished();
+  await expect(page).toHaveURL((url) =>
+    url.searchParams.get('school') === pku.code
+    && url.searchParams.get('keyword') === '图书馆'
+    && !url.searchParams.has('category_id')
+    && !url.searchParams.has('location_id')
+  );
+  expect(joins).toBe(0);
+});
+
+test('页头迁移确认完整显示在矮屏内，失败后可重试', async ({ page }) => {
+  await mockDirectory(page);
+  await page.setViewportSize({ width: 320, height: 450 });
+  await page.addInitScript((school) => {
+    localStorage.setItem('auth-storage', JSON.stringify({
+      state: {
+        isAuthenticated: true,
+        accessToken: 'school-migration-test-token',
+        refreshToken: 'school-migration-test-refresh',
+        user: {
+          id: 2, nickname: '测试用户', school_id: school.id, registration_school_id: school.id,
+          role: 'user', campus_verified: true, onboarding_completed: true,
+        },
+      },
+      version: 0,
+    }));
+  }, jiangnan);
+
+  let attempts = 0;
+  await page.route('**/api/v1/schools/pku/join', (route) => {
+    attempts += 1;
+    if (attempts === 1) return route.fulfill({ status: 409, json: { detail: '请重试切换' } });
+    return route.fulfill({
+      json: {
+        already_member: false,
+        switched: true,
+        membership: { id: 1, school_id: pku.id, school: pku, status: 'active', is_default: true, role: 'member' },
+      },
+    });
+  });
+
+  await page.goto('/search?school=jiangnan');
+  const trigger = page.getByRole('button', { name: /当前学校：江南大学/ });
+  const openConfirmation = async () => {
+    await trigger.click();
+    await page.getByRole('option', { name: /北京大学/ }).click();
+  };
+  const dialog = page.getByRole('dialog', { name: '切换学校', exact: true });
+  const confirm = dialog.getByRole('button', { name: '确认切换', exact: true });
+
+  await openConfirmation();
+  await expect(dialog.getByRole('heading', { name: '北京大学', exact: true })).toBeVisible();
+  await expect.poll(async () => dialog.evaluate((element) => {
+    const bounds = element.getBoundingClientRect();
+    return bounds.top >= 8 && bounds.left >= 8
+      && bounds.bottom <= innerHeight - 8 && bounds.right <= innerWidth - 8;
+  })).toBe(true);
+  await expect(confirm).toBeInViewport();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await expect(trigger).toBeFocused();
+  expect(attempts).toBe(0);
+
+  await openConfirmation();
+  await confirm.click();
+  await expect(dialog.getByRole('alert')).toHaveText('请重试切换');
+  await expect(trigger).toBeVisible();
+  await confirm.click();
+  await expect(page).toHaveURL((url) => url.searchParams.get('school') === pku.code);
+  await expect(dialog).toBeHidden();
+  await expect(page.getByRole('button', { name: /当前学校：北京大学/ })).toBeVisible();
+  expect(attempts).toBe(2);
+});

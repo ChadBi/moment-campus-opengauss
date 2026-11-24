@@ -6,7 +6,6 @@ import { useCampusStore } from '../store/useCampusStore';
 import { usersApi, type UserStats, type ViewHistoryItem } from '../services/users';
 import { postsApi } from '../services/posts';
 import { notificationsApi } from '../services/notifications';
-import { schoolsApi } from '../services/schools';
 import { recommendationsApi } from '../services/recommendations';
 import { authApi } from '../services/auth';
 import type { User, Post, PostStatus, PaginatedResponse, RecommendationPreference } from '../types';
@@ -88,7 +87,6 @@ const ProfilePage: React.FC = () => {
   const {
     currentSchoolId,
     currentSchoolName,
-    setMemberships,
   } = useCampusStore();
   const [userInfo, setUserInfo] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
@@ -400,18 +398,6 @@ const ProfilePage: React.FC = () => {
     }
   };
 
-  // UC-01: 切换学校完成后刷新数据（注册学校认证保留，其他学校进入只读）
-  const handleSwitchSchoolDone = async () => {
-    setToast({ message: '已切换学校，当前为只读模式；切回注册学校后可继续操作', type: 'info' });
-    try {
-      const list = await schoolsApi.listMyMemberships();
-      setMemberships(list);
-    } catch (error) {
-      logger.error('刷新学校列表失败:', error);
-    }
-    await loadUserInfo();
-  };
-
   // PUB-02: 从审核通知内容中提取驳回原因（"备注：xxx" 之后的部分）
   const extractRejectReason = (postId: number): string | null => {
     const content = auditNoticeByPostId[postId];
@@ -424,7 +410,7 @@ const ProfilePage: React.FC = () => {
 
   const myPosts = useMemo(() => postsPage?.items ?? [], [postsPage]);
   const historyItems = useMemo(() => historyPage?.items ?? [], [historyPage]);
-  const registrationSchool = isRegistrationSchool(userInfo, currentSchoolId);
+  const registrationSchool = isRegistrationSchool(user ?? userInfo, currentSchoolId);
   const campusVerifiedForCurrentSchool = registrationSchool && Boolean(user?.campus_verified);
 
   useEffect(() => {
@@ -699,7 +685,6 @@ const ProfilePage: React.FC = () => {
       <SwitchSchoolModal
         isOpen={switchSchoolModalOpen}
         onClose={() => setSwitchSchoolModalOpen(false)}
-        onSwitched={() => { void handleSwitchSchoolDone(); }}
       />
 
       <nav aria-label="个人中心分区" className="mb-4 flex flex-wrap gap-x-4 border-b border-line text-sm">

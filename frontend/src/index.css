@@ -59,6 +59,10 @@ body {
   overflow-x: hidden;
 }
 
+html:has([data-app-modal]) {
+  overflow: hidden;
+}
+
 /* 纸张纹理叠加层 - 加强到0.05可见度 */
 body::before {
   content: "";

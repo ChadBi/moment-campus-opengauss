@@ -1,5 +1,6 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Search, School as SchoolIcon, AlertTriangle, Check, ArrowRight } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { ArrowRight, Check, School as SchoolIcon, Search } from 'lucide-react';
 import { Modal } from './ui/Modal';
 import { Button } from './ui/Button';
 import { useCampusStore } from '../store/useCampusStore';
@@ -7,193 +8,195 @@ import { useAuthStore } from '../store/useAuthStore';
 import { useSwitchSchool } from '../hooks/useSchoolSync';
 import { schoolsApi } from '../services/schools';
 import { useUIStore } from '../store/useUIStore';
+import { canWriteInCurrentSchool, getRegistrationSchoolId } from '../utils/campus-permission';
 import { logger } from '../utils/logger';
 
 interface SwitchSchoolModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onSwitched?: () => void;
+  initialSchoolCode?: string;
 }
 
-/**
- * C-03: 切换学校浮窗（UC-01 严格一对一）
- *
- * - 搜索框按名称/代码过滤公开学校目录
- * - 选择目标学校后弹出后果提示（注册学校认证保留 / 原校内容匿名化 / 当前学校只读）
- * - 确认后调用 joinSchool（后端按切换语义处理）→ 刷新 memberships → 切换 URL
- * - 切换后回调 onSwitched（供个人中心引导认证）
- */
-export const SwitchSchoolModal: React.FC<SwitchSchoolModalProps> = ({
-  isOpen,
-  onClose,
-  onSwitched,
-}) => {
+export function SwitchSchoolModal({ isOpen, onClose, initialSchoolCode }: SwitchSchoolModalProps) {
   const { schools, currentSchoolId, setMemberships, setSchools, loadingSchools } = useCampusStore();
-  const { isAuthenticated } = useAuthStore();
+  const { isAuthenticated, user, updateUser } = useAuthStore();
   const switchSchool = useSwitchSchool();
-  const showToast = useUIStore((s) => s.showToast);
+  const showToast = useUIStore((state) => state.showToast);
+  const queryClient = useQueryClient();
 
   const [keyword, setKeyword] = useState('');
-  const [pendingSchoolId, setPendingSchoolId] = useState<number | null>(null);
+  const [pendingCode, setPendingCode] = useState<string | null>(null);
   const [switching, setSwitching] = useState(false);
+  const [switchError, setSwitchError] = useState<string | null>(null);
+  const [retrying, setRetrying] = useState(false);
+  const searchRef = useRef<HTMLInputElement>(null);
+  const confirmationRef = useRef<HTMLHeadingElement>(null);
 
-  // 打开时重置 + 兜底加载学校列表（防止 schools 为空）
   useEffect(() => {
-    if (isOpen) {
-      setKeyword('');
-      setPendingSchoolId(null);
-      setSwitching(false);
-      // 如果学校列表为空或仅1所（只有当前学校），主动拉取完整公开目录
-      if (schools.length < 2) {
-        schoolsApi.listSchools().then((list) => {
-          setSchools(list);
-        }).catch((err) => {
-          logger.error('加载学校列表失败:', err);
-        });
-      }
-    }
-  }, [isOpen]);
+    if (!isOpen) return;
+    setKeyword('');
+    setPendingCode(initialSchoolCode ?? null);
+    setSwitchError(null);
+  }, [isOpen, initialSchoolCode]);
 
-  const filtered = useMemo(() => {
-    const kw = keyword.trim().toLowerCase();
-    if (!kw) return schools;
-    return schools.filter(
-      (s) => s.name.toLowerCase().includes(kw) || s.code.toLowerCase().includes(kw),
-    );
-  }, [schools, keyword]);
+  const pendingSchool = schools.find((school) => school.code === pendingCode);
+  const registrationSchoolId = getRegistrationSchoolId(user);
+  const isReturning = pendingSchool?.id === registrationSchoolId;
+  const isPlatformAdmin = user?.role === 'super_admin';
+  const canWriteAtTarget = pendingSchool && canWriteInCurrentSchool(user, pendingSchool.id);
+  const term = keyword.trim().toLowerCase();
+  const filtered = schools.filter((school) =>
+    school.name.toLowerCase().includes(term) || school.code.toLowerCase().includes(term),
+  );
 
-  const pendingSchool = pendingSchoolId !== null
-    ? schools.find((s) => s.id === pendingSchoolId)
-    : null;
+  useEffect(() => {
+    if (isOpen && pendingSchool) confirmationRef.current?.focus({ preventScroll: true });
+  }, [isOpen, pendingSchool]);
 
-  const handleConfirmSwitch = useCallback(async () => {
-    if (!pendingSchool || !isAuthenticated) return;
-    setSwitching(true);
+  const reloadDirectory = async () => {
+    setRetrying(true);
     try {
-      // 后端 join 在"已有 active membership 且不同校"时执行切换语义
-      const res = await schoolsApi.joinSchool(pendingSchool.code);
-      // 刷新 memberships（切换后仅一条 active）
-      const list = await schoolsApi.listMyMemberships();
-      setMemberships(list);
+      setSchools(await schoolsApi.listSchools());
+    } catch (error) {
+      logger.error('加载学校列表失败:', error);
+    } finally {
+      setRetrying(false);
+    }
+  };
+
+  const goBack = () => {
+    setPendingCode(null);
+    setSwitchError(null);
+    requestAnimationFrame(() => searchRef.current?.focus());
+  };
+
+  const handleConfirm = async () => {
+    if (!pendingSchool || !user || !isAuthenticated || switching) return;
+    confirmationRef.current?.focus({ preventScroll: true });
+    setSwitching(true);
+    setSwitchError(null);
+    try {
+      const { membership } = await schoolsApi.joinSchool(pendingSchool.code);
+      const key = ['memberships', user.id];
+      await queryClient.cancelQueries({ queryKey: key });
+      const memberships = isPlatformAdmin
+        ? [...useCampusStore.getState().memberships.filter((item) => item.school_id !== membership.school_id), membership]
+        : [membership];
+      setMemberships(memberships);
+      queryClient.setQueryData(key, memberships);
+
+      if (!isPlatformAdmin) {
+        // 切校接口已提交，使用返回的成员关系同步所属学校与注册学校。
+        updateUser({ school_id: membership.school_id, registration_school_id: registrationSchoolId });
+      }
       await switchSchool(pendingSchool.code);
+      onClose();
       showToast(
-        res.switched
-          ? `已切换到 ${pendingSchool.name}，当前学校仅支持浏览`
-          : `已加入 ${pendingSchool.name}`,
+        canWriteAtTarget
+          ? `已切换到${pendingSchool.name}`
+          : isReturning
+            ? `已切回${pendingSchool.name}，完成校园认证后可参与互动`
+            : `已切换到${pendingSchool.name}，当前仅可浏览`,
         'success',
       );
-      setPendingSchoolId(null);
-      onClose();
-      onSwitched?.();
     } catch (error) {
       logger.error('切换学校失败:', error);
-      showToast('切换失败，请稍后重试', 'error');
+      const detail = (error as { response?: { data?: { detail?: unknown } } }).response?.data?.detail;
+      setSwitchError(typeof detail === 'string' ? detail : '暂时无法切换学校，请重试。');
     } finally {
       setSwitching(false);
     }
-  }, [
-    pendingSchool, isAuthenticated, setMemberships, switchSchool,
-    showToast, onClose, onSwitched,
-  ]);
+  };
 
   return (
-    <Modal isOpen={isOpen} onClose={onClose} title="切换学校" size="md">
-      {/* 搜索框 */}
-      <div className="relative mb-4">
-        <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-ink-muted" />
-        <input
-          value={keyword}
-          onChange={(e) => setKeyword(e.target.value)}
-          placeholder="搜索学校名称或代号…"
-          className="w-full pl-9 pr-3 py-2.5 bg-paper border border-line rounded-[10px] text-sm text-ink placeholder:text-ink-muted/60 focus:outline-none focus:border-lake"
-        />
-      </div>
-
-      {/* 学校列表 */}
-      <div className="max-h-[260px] overflow-y-auto space-y-1.5 mb-4">
-        {loadingSchools && schools.length === 0 ? (
-          <div className="text-center py-6">
-            <div className="inline-block w-5 h-5 border-2 border-lake/30 border-t-lake rounded-full animate-spin" />
-            <p className="text-sm text-ink-muted mt-2">加载学校列表…</p>
-          </div>
-        ) : filtered.length === 0 ? (
-          <p className="text-center text-sm text-ink-muted py-6">
-            {schools.length === 0 ? '学校列表加载失败，请刷新页面重试' : '未找到匹配的学校'}
-          </p>
-        ) : (
-          filtered.map((s) => {
-            const isCurrent = s.id === currentSchoolId;
-            const selected = pendingSchoolId === s.id;
-            return (
-              <button
-                key={s.id}
-                type="button"
-                disabled={isCurrent}
-                onClick={() => setPendingSchoolId(s.id)}
-                className={`w-full text-left p-3 rounded-[10px] border transition-colors flex items-center gap-3 ${
-                  isCurrent
-                    ? 'border-lake/40 bg-lake/[0.04] cursor-default'
-                    : selected
-                      ? 'border-lake bg-lake/5'
-                      : 'border-line hover:bg-paper-hover'
-                }`}
-              >
-                <div className="w-8 h-8 rounded-[8px] bg-lake/10 grid place-items-center flex-shrink-0">
-                  <SchoolIcon size={15} className="text-lake" />
-                </div>
-                <div className="flex-1 min-w-0">
-                  <div className="text-sm font-medium text-ink truncate">{s.name}</div>
-                  <div className="text-[11px] text-ink-muted">{s.code}</div>
-                </div>
-                {isCurrent && (
-                  <span className="text-xs text-lake font-medium flex items-center gap-1">
-                    <Check size={12} /> 当前
-                  </span>
-                )}
-                {selected && <ArrowRight size={15} className="text-lake flex-shrink-0" />}
-              </button>
-            );
-          })
-        )}
-      </div>
-
-      {/* 后果提示 + 确认 */}
-      {pendingSchool && (
-        <div className="border border-warning/30 bg-warning/5 rounded-[10px] p-3">
-          <div className="flex items-start gap-2">
-            <AlertTriangle size={16} className="text-warning flex-shrink-0 mt-0.5" />
-            <div className="text-xs text-ink-sub leading-relaxed">
-              <p className="font-medium text-ink mb-1">
-                切换到「{pendingSchool.name}」后：
-              </p>
-              <ul className="list-disc pl-4 space-y-0.5">
-                <li>原注册学校的身份认证仍然保留</li>
-                <li>原学校已发布的内容将匿名化显示</li>
-                <li>在当前学校仅可浏览，切回注册学校后可继续发布和互动</li>
-              </ul>
+    <Modal
+      isOpen={isOpen}
+      onClose={onClose}
+      title="切换学校"
+      closeDisabled={switching}
+      footer={pendingSchool && (
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          <Button type="button" variant="text" size="sm" className="min-h-11 whitespace-nowrap" disabled={switching} onClick={goBack}>
+            重新选校
+          </Button>
+          <Button type="button" size="sm" className="min-h-11 whitespace-nowrap" loading={switching} onClick={() => void handleConfirm()}>
+            {switching ? '正在切换…' : '确认切换'}
+          </Button>
+        </div>
+      )}
+    >
+      {pendingSchool ? (
+        <div className="space-y-4">
+          <div className="flex items-center gap-3">
+            <div className="grid h-11 w-11 shrink-0 place-items-center rounded-[10px] bg-lake/10 text-lake">
+              <SchoolIcon size={20} aria-hidden="true" />
+            </div>
+            <div className="min-w-0">
+              <p className="text-xs text-ink-muted">{isReturning ? '切回注册学校' : '切换到'}</p>
+              <h3 ref={confirmationRef} tabIndex={-1} className="break-words text-lg font-semibold text-ink outline-none">{pendingSchool.name}</h3>
             </div>
           </div>
-          <div className="flex gap-2 mt-3">
-            <Button
-              variant="primary"
-              size="sm"
-              loading={switching}
-              onClick={handleConfirmSwitch}
-              className="flex-1"
-            >
-              确认切换
-            </Button>
-            <Button
-              variant="secondary"
-              size="sm"
-              disabled={switching}
-              onClick={() => setPendingSchoolId(null)}
-            >
-              取消
-            </Button>
-          </div>
+          {!isPlatformAdmin && (
+            <div className="space-y-2 rounded-[10px] border border-line bg-mist px-3 py-3 text-sm leading-relaxed text-ink-sub">
+              <p>你在当前学校发布的帖子、评论和评价会保留，作者将显示为匿名。切回时不会自动恢复署名。</p>
+              <p>
+                {canWriteAtTarget
+                  ? '切回后，可使用原有的校园认证继续发布和互动。'
+                  : isReturning
+                    ? '切回后可完成校园认证，再发布和互动。'
+                    : '注册学校的认证会保留。切换后仅可浏览，切回注册学校后可按认证状态发布和互动。'}
+              </p>
+            </div>
+          )}
+          {switchError && <p role="alert" className="rounded-[8px] border border-danger/25 bg-danger/5 p-3 text-sm text-danger">{switchError}</p>}
         </div>
+      ) : (
+        <>
+          <label className="relative mb-3 block">
+            <span className="sr-only">搜索学校</span>
+            <Search size={16} className="pointer-events-none absolute left-3 top-3.5 text-ink-muted" aria-hidden="true" />
+            <input
+              ref={searchRef}
+              value={keyword}
+              onChange={(event) => setKeyword(event.target.value)}
+              placeholder="搜索学校名称或代号"
+              className="min-h-11 w-full rounded-[10px] border border-line bg-paper py-2 pl-9 pr-3 text-base text-ink placeholder:text-ink-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-lake"
+            />
+          </label>
+          {schools.length === 0 ? (
+            <div className="space-y-2 py-4 text-center text-sm text-ink-muted">
+              <p role="status">{retrying || loadingSchools ? '正在加载学校列表…' : '学校列表暂时无法加载'}</p>
+              {!retrying && !loadingSchools && <Button type="button" variant="secondary" size="sm" onClick={() => void reloadDirectory()}>重新加载</Button>}
+            </div>
+          ) : filtered.length === 0 ? (
+            <p role="status" className="py-4 text-center text-sm text-ink-muted">未找到匹配的学校</p>
+          ) : (
+            <ul aria-label="可选学校" className="space-y-1">
+              {filtered.map((school) => {
+                const isCurrent = school.id === currentSchoolId;
+                return (
+                  <li key={school.id}>
+                    <button
+                      type="button"
+                      disabled={isCurrent}
+                      onClick={() => setPendingCode(school.code)}
+                      className={`flex min-h-12 w-full items-center gap-3 rounded-[10px] px-2.5 py-2 text-left focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-lake ${isCurrent ? 'bg-mist' : 'hover:bg-paper-hover'}`}
+                    >
+                      <SchoolIcon size={17} className="shrink-0 text-lake" aria-hidden="true" />
+                      <span className="min-w-0 flex-1 break-words text-sm font-medium text-ink">{school.name}</span>
+                      {isCurrent ? (
+                        <span className="flex shrink-0 items-center gap-1 text-xs text-lake"><Check size={13} aria-hidden="true" /> 当前</span>
+                      ) : (
+                        <ArrowRight size={15} className="shrink-0 text-ink-muted" aria-hidden="true" />
+                      )}
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </>
       )}
     </Modal>
   );
-};
+}
