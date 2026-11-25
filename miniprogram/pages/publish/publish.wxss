@@ -29,6 +29,18 @@
   opacity: 0.6;
 }
 
+.composer-restriction {
+  display: flex;
+  align-items: center;
+  gap: 10rpx;
+  margin: 0 var(--page-gutter) 18rpx;
+  padding: 12rpx 16rpx;
+  border-radius: var(--radius-sm);
+  background: var(--lake-light);
+  color: var(--ink-2);
+  font-size: 24rpx;
+}
+
 .composer-group {
   margin: 0 var(--page-gutter) 18rpx;
   padding: 17rpx 20rpx 4rpx;

@@ -3,6 +3,10 @@
     <view class="campus-page-heading">发布此刻</view>
     <view class="campus-chip composer-save {{submitting ? 'composer-busy' : ''}}" bindtap="onSaveDraft" hover-class="campus-pressed" role="button">存为草稿</view>
   </view>
+  <view wx:if="{{publishRestriction}}" class="composer-restriction">
+    <icon name="info" size="28rpx" color="#174d5e" />
+    <text>{{publishRestriction}}</text>
+  </view>
   <view wx:if="{{draftRestored}}" class="draft-tip" bindtap="onClearDraft">
     <text class="draft-tip-text">已恢复草稿，点击此处清空</text>
   </view>

@@ -6,7 +6,7 @@ import { authStore } from '../../store/auth'
 import { createPost, listCategories, suggestPost } from '../../services/posts'
 import { getSchoolSettings } from '../../services/schools'
 import { navigateToTab } from '../../utils/tab-navigation'
-import type { Category, PostImage } from '../../types'
+import type { Category, PostImage, User } from '../../types'
 import { canWriteInCurrentSchool } from '../../utils/campus-permission'
 
 const DRAFT_KEY_PREFIX = 'publish_draft'
@@ -35,6 +35,12 @@ function getDraftKey(): string {
   const schoolCode = campusStore.getState().schoolCode
   const userId = authStore.getState().user?.id || 'guest'
   return `${DRAFT_KEY_PREFIX}:${schoolCode}:${userId}`
+}
+
+function getPublishRestriction(user: User | null, schoolId?: number): string {
+  if (!user) return '暂未获取校园身份，请打开「我的」后重试。'
+  if (!user.campus_verified) return '请先在「我的」完成校园身份认证，再发布帖子。'
+  return canWriteInCurrentSchool(user, schoolId) ? '' : '当前学校仅支持浏览，切回注册学校后即可发布。'
 }
 
 /**
@@ -73,7 +79,7 @@ Page({
     submitting: false,
     loadingCategories: true,
     uploadingImage: false,
-    canWrite: false,
+    publishRestriction: '',
 
     // AI 助手
     aiLoading: false,
@@ -82,10 +88,10 @@ Page({
 
   onLoad() {
     ;(this as any)._unsubscribeAuth = authStore.subscribe(state => {
-      this.setData({ canWrite: canWriteInCurrentSchool(state.user, campusStore.getState().currentSchool?.id) })
+      this.setData({ publishRestriction: getPublishRestriction(state.user, campusStore.getState().currentSchool?.id) })
     })
     ;(this as any)._unsubscribeCampus = campusStore.subscribe(state => {
-      this.setData({ canWrite: canWriteInCurrentSchool(authStore.getState().user, state.currentSchool?.id) })
+      this.setData({ publishRestriction: getPublishRestriction(authStore.getState().user, state.currentSchool?.id) })
     })
   },
 
@@ -103,9 +109,6 @@ Page({
         fail: () => navigateToTab('/pages/home/home'),
       })
       return
-    }
-    if (!this.data.canWrite) {
-      wx.showToast({ title: '当前学校仅支持浏览，请切回注册学校后发布', icon: 'none' })
     }
     this.syncDraftContext()
     this.consumeSelectedLocation()
@@ -474,8 +477,8 @@ Page({
 
   async submitPost(status: 'draft' | 'pending') {
     if (!requireLogin(status === 'draft' ? '登录后即可保存草稿' : '登录后即可提交审核')) return
-    if (!this.data.canWrite) {
-      wx.showToast({ title: '当前学校仅支持浏览，请切回注册学校后发布', icon: 'none' })
+    if (this.data.publishRestriction) {
+      wx.showToast({ title: this.data.publishRestriction, icon: 'none' })
       return
     }
     if (this.data.submitting) return

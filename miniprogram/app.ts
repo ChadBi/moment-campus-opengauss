@@ -2,6 +2,7 @@ import { authStore } from './store/auth'
 import { campusStore } from './store/campus'
 import { BASE_URL } from './config/env'
 import { http } from './services/request'
+import { getMe } from './services/users'
 
 const handoffPayloads: Record<string, any> = {}
 
@@ -34,6 +35,7 @@ App({
 
     authStore.initFromStorage()
     campusStore.initFromStorage()
+    void this.restoreSessionUser()
 
     // 启动时根据 school_code 从后端加载当前学校详情（name/lat/lng/zoom 等）
     this.loadCurrentSchool()
@@ -43,6 +45,20 @@ App({
 
     // 版本更新检查（Task 7）：启动时静默检查新版本
     this.registerUpdateManager()
+  },
+
+  async restoreSessionUser() {
+    const session = authStore.getState()
+    if (!session.isLoggedIn || session.user) return
+    try {
+      const user = await getMe()
+      const current = authStore.getState()
+      if (current.isLoggedIn && !current.user && current.refreshToken === session.refreshToken) {
+        authStore.setUser(user)
+      }
+    } catch {
+      // 资料请求失败时，个人中心仍可重新读取当前账号资料。
+    }
   },
 
   async loadCurrentSchool() {
