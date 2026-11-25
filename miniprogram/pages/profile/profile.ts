@@ -102,7 +102,7 @@ Page({
   },
 
   onLoad() {
-    syncTabBarForPage(4)
+    syncTabBarForPage('/pages/profile/profile')
     ;(this as any)._profileLoaded = false
     ;(this as any)._lastProfileRefreshAt = 0
     ;(this as any)._profileRefreshPromise = null
@@ -172,7 +172,7 @@ Page({
   },
 
   async onShow() {
-    syncTabBarForPage(4)
+    syncTabBarForPage('/pages/profile/profile')
     // 未登录时不再弹 Modal 打断，直接渲染「点击登录」空态卡片引导用户主动点击
     if (!authStore.getState().isLoggedIn) {
       // 清空旧登录态残留数据，避免页面切换时闪烁展示假数据
@@ -826,11 +826,11 @@ Page({
   },
 
   goToPublish() {
-    navigateToTab('/pages/publish/publish')
+    wx.navigateTo({ url: '/pages/publish/publish' })
   },
 
   goToSearch() {
-    navigateToTab('/pages/search/search')
+    wx.navigateTo({ url: '/pages/search/search' })
   },
 
   goToNotifications() {

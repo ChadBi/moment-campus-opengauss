@@ -2,7 +2,6 @@ import { searchPosts, aiSearch, getHotTags } from '../../services/search'
 import { formatDate, formatCount, truncateText, getRemainingTime } from '../../utils/format'
 import { campusStore } from '../../store/campus'
 import { normalizePost } from '../../services/normalize'
-import { syncTabBarForPage } from '../../utils/tab-navigation'
 import { getLocations } from '../../services/locations'
 import { LOCATION_CATEGORIES } from '../../utils/location-categories'
 import { POST_STATUS_LABELS } from '../../utils/post-status'
@@ -48,7 +47,6 @@ Page({
   },
 
   onLoad() {
-    syncTabBarForPage(2)
     ;(this as any)._unsubscribeCampus = campusStore.subscribe(state => {
       if ((this as any)._searchSchoolCode === state.schoolCode) return
       ;(this as any)._searchSchoolCode = state.schoolCode
@@ -61,10 +59,6 @@ Page({
 
   onUnload() {
     ;(this as any)._unsubscribeCampus?.()
-  },
-
-  onShow() {
-    syncTabBarForPage(2)
   },
 
   // ============== 历史与热门标签 ==============

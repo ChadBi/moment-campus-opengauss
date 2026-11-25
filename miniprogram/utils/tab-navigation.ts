@@ -1,10 +1,11 @@
-const TAB_BAR_PATHS = [
-  '/pages/home/home',
-  '/pages/map/map',
-  '/pages/search/search',
-  '/pages/publish/publish',
-  '/pages/profile/profile',
+export const TAB_BAR_ENTRIES = [
+  { key: 'posts', path: '/pages/home/home', label: '帖子', icon: 'home' },
+  { key: 'locations', path: '/pages/locations/locations', label: '地点', icon: 'map-pin' },
+  { key: 'map', path: '/pages/map/map', label: '地图', icon: 'map' },
+  { key: 'notifications', path: '/pages/notifications/notifications', label: '通知', icon: 'bell' },
+  { key: 'profile', path: '/pages/profile/profile', label: '我的', icon: 'user' },
 ]
+const TAB_BAR_PATHS = TAB_BAR_ENTRIES.map(entry => entry.path)
 
 const TAB_BAR_INDEX: Record<string, number> = TAB_BAR_PATHS.reduce(
   (result, path, index) => ({ ...result, [path]: index }),
@@ -23,7 +24,7 @@ export function getTabBarIndex(url?: string): number | null {
 
   const app = getApp<any>()
   const stored = Number(app?.globalData?.tabBarSelected)
-  return Number.isInteger(stored) && stored >= 0 && stored <= 4 ? stored : 0
+  return Number.isInteger(stored) && stored >= 0 && stored < TAB_BAR_PATHS.length ? stored : 0
 }
 
 export function getTabBarPath(index: number): string {
@@ -48,7 +49,7 @@ export function getCurrentPageTabBarIndex(): number | null {
 }
 
 export function setTabBarIndex(index: number): void {
-  if (!Number.isInteger(index) || index < 0 || index > 4) return
+  if (!Number.isInteger(index) || index < 0 || index >= TAB_BAR_PATHS.length) return
   const app = getApp<any>()
   if (app?.globalData) app.globalData.tabBarSelected = index
 }
@@ -83,8 +84,9 @@ export function navigateToTab(url: string, options: Record<string, any> = {}): v
  * 同步当前页面自己的 TabBar 实例，兼容已缓存 Tab 页和直达页面。
  * 所有页面都通过这里写入，避免各页面各自维护高亮状态。
  */
-export function syncTabBarForPage(index: number): void {
-  const path = getTabBarPath(index)
+export function syncTabBarForPage(path: string): void {
+  const index = getTabBarIndex(path)
+  if (index === null) return
   setTabBarIndex(index)
   setPreparedTabBarPath(path)
   try {

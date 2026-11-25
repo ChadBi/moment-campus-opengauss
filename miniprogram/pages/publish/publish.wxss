@@ -5,8 +5,7 @@
 
 .publish-page {
   min-height: 100vh;
-  /* 操作栏属于页面内容末端；仅为固定 TabBar 预留滚动空间。 */
-  padding: 0 0 calc(var(--nav-content-gap) + env(safe-area-inset-bottom));
+  padding: 0 0 calc(48rpx + env(safe-area-inset-bottom));
 }
 
 .composer-topbar {

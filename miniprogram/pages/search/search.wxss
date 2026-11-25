@@ -6,7 +6,7 @@
 .search-page {
   min-height: 100vh;
   background: var(--mist);
-  padding-bottom: calc(var(--nav-content-gap) + env(safe-area-inset-bottom));
+  padding-bottom: calc(48rpx + env(safe-area-inset-bottom));
 }
 
 /* ============== 顶部搜索框 ============== */

@@ -5,9 +5,15 @@
       <text class="school-name">{{schoolName}}</text>
       <icon name="chevron-down" size="23rpx" color="#3d5458" />
     </view>
-    <view class="campus-chip publish-entry" bindtap="goToPublish" hover-class="campus-pressed" role="button">
-      <icon name="plus" size="28rpx" color="#ffffff" />
-      <text>发布此刻</text>
+    <view class="home-top-actions">
+      <view class="campus-chip search-entry" bindtap="goToSearch" hover-class="campus-pressed" role="button" aria-label="搜索帖子或地点">
+        <icon name="search" size="27rpx" color="#174d5e" />
+        <text>搜索</text>
+      </view>
+      <view class="campus-chip publish-entry" bindtap="goToPublish" hover-class="campus-pressed" role="button">
+        <icon name="plus" size="28rpx" color="#ffffff" />
+        <text>发布此刻</text>
+      </view>
     </view>
   </view>
 

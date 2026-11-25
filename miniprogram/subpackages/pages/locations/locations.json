@@ -3,6 +3,7 @@
   "usingComponents": {
     "icon": "/components/icon/icon",
     "skeleton": "/components/skeleton/skeleton",
-    "empty-state": "/components/empty-state/empty-state"
+    "empty-state": "/components/empty-state/empty-state",
+    "campus-dock": "/custom-tab-bar/index"
   }
 }

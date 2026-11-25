@@ -3,7 +3,7 @@ import { getLocations, getDetail, getReviews, submitReview, withdrawReview } fro
 import { listPosts } from '../../services/posts'
 import { authStore } from '../../store/auth'
 import { requireLogin } from '../../utils/auth-guard'
-import { syncTabBarForPage } from '../../utils/tab-navigation'
+import { navigateToTab, syncTabBarForPage } from '../../utils/tab-navigation'
 import { canWriteInCurrentSchool } from '../../utils/campus-permission'
 import type { LocationItem, LocationReview, MapLocationPanel, MapMarker } from '../../types'
 import { ALL_LOCATIONS, LOCATION_CATEGORY_OPTIONS, type LocationCategory } from '../../utils/location-categories'
@@ -107,7 +107,7 @@ Page({
   },
 
   onLoad() {
-    syncTabBarForPage(1)
+    syncTabBarForPage('/pages/map/map')
     this.setData({ customLabels: supportsMapLabels() })
     ;(this as any)._locationRequestVersion = 0
     ;(this as any)._locationsLoadingVersion = null
@@ -174,7 +174,7 @@ Page({
   },
 
   onShow() {
-    syncTabBarForPage(1)
+    syncTabBarForPage('/pages/map/map')
     if ((this as any)._hasLoadedLocations) this.openPendingLocation()
     if (!(this as any)._hasLoadedLocations && (this as any)._locationsLoadingVersion === null) {
       void this.loadLocations((this as any)._locationRequestVersion || 0)
@@ -462,7 +462,7 @@ Page({
   },
 
   goToLocationsPage() {
-    wx.navigateTo({ url: '/subpackages/pages/locations/locations' })
+    navigateToTab('/pages/locations/locations')
   },
 
   goToSchoolSelect() {

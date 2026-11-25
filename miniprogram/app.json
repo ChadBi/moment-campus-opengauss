@@ -1,6 +1,7 @@
 {
   "pages": [
     "pages/home/home",
+    "pages/locations/locations",
     "pages/map/map",
     "pages/search/search",
     "pages/publish/publish",
@@ -27,16 +28,16 @@
         "text": "帖子"
       },
       {
+        "pagePath": "pages/locations/locations",
+        "text": "地点"
+      },
+      {
         "pagePath": "pages/map/map",
         "text": "地图"
       },
       {
-        "pagePath": "pages/search/search",
-        "text": "搜索"
-      },
-      {
-        "pagePath": "pages/publish/publish",
-        "text": "发布"
+        "pagePath": "pages/notifications/notifications",
+        "text": "通知"
       },
       {
         "pagePath": "pages/profile/profile",

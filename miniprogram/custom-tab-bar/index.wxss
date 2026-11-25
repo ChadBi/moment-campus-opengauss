@@ -11,13 +11,13 @@
 .tab-inner {
   pointer-events: auto;
   display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   align-items: center;
   background: #174d5e;
   border-radius: 25rpx;
   border: 1rpx solid rgba(255, 255, 255, 0.12);
   box-shadow: 0 5rpx 18rpx rgba(20, 55, 63, 0.15);
-  height: 100rpx;
+  height: 105rpx;
   padding: 6rpx;
 }
 
@@ -48,6 +48,43 @@
 .tab-item.active .tab-label {
   color: #174d5e;
   font-weight: 700;
+}
+
+.tab-map {
+  position: relative;
+  gap: 3rpx;
+  justify-content: flex-end;
+  padding-bottom: 9rpx;
+}
+
+.tab-map.active {
+  background: transparent;
+}
+
+.tab-map .tab-label,
+.tab-map.active .tab-label {
+  color: #ffffff;
+  font-weight: 700;
+}
+
+.tab-map-badge {
+  position: absolute;
+  top: -27rpx;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  width: 86rpx;
+  height: 86rpx;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  border: 6rpx solid #f4f7f6;
+  border-radius: 50%;
+  background: #2d6270;
+}
+
+.tab-map.active .tab-map-badge {
+  background: #fafcfb;
 }
 
 .tab-item-pressed {

@@ -2,6 +2,7 @@ import { formatDate } from '../../utils/format'
 import { listNotifications, markAsRead, markAllAsRead, getUnreadCount } from '../../services/notifications'
 import { guardPageLogin } from '../../utils/auth-guard'
 import { authStore } from '../../store/auth'
+import { syncTabBarForPage } from '../../utils/tab-navigation'
 
 const TYPE_TABS = [
   { key: 'all', label: '全部' },
@@ -30,6 +31,7 @@ const TYPE_ICONS: Record<string, string> = {
 
 Page({
   data: {
+    isLoggedIn: false,
     typeTabs: TYPE_TABS,
     activeType: 'all',
     unreadOnly: false,
@@ -47,22 +49,30 @@ Page({
     markingAllRead: false,
   },
 
-  onLoad() {
-    // 游客访问通知页时引导登录（Task 6）
-    if (!guardPageLogin('请先登录后查看通知')) {
-      return
+  onShow() {
+    syncTabBarForPage('/pages/notifications/notifications')
+    const login = authStore.getState()
+    const accountId = login.user?.id ?? null
+    if (accountId !== (this as any)._accountId) {
+      ;(this as any)._accountId = accountId
+      ;(this as any)._notificationRequest = ((this as any)._notificationRequest || 0) + 1
+      ;(this as any)._readVersion = ((this as any)._readVersion || 0) + 1
+      this.setData({
+        page: 1, notifications: [], loadError: '', unreadCount: 0,
+        loading: false, loadingMore: false, expandedId: 0, hasMore: true,
+        markingAllRead: false,
+      })
     }
-    this.refreshNotifications()
+    this.setData({ isLoggedIn: login.isLoggedIn })
+    if (!login.isLoggedIn) return
+    void this.loadUnreadCount()
+    if (this.data.page === 1 && !this.data.loading) {
+      void this.refreshNotifications()
+    }
   },
 
-  onShow() {
-    if (!authStore.getState().isLoggedIn) return
-    this.loadUnreadCount()
-    // 登录跳转与页面生命周期可能交错：若 onLoad 在登录态写入前执行，
-    // 这里只刷新未读数会留下空列表。首次展示且尚未推进分页时补加载列表。
-    if (this.data.page === 1 && this.data.notifications.length === 0 && !this.data.loading) {
-      this.refreshNotifications()
-    }
+  goToLogin() {
+    wx.navigateTo({ url: '/pages/login/login?from=notifications' })
   },
 
   // ============== 通知列表 ==============
@@ -72,7 +82,7 @@ Page({
   },
 
   async loadNotifications(reset = false) {
-    if (!reset && (this.data.loading || this.data.loadingMore)) return
+    if (!this.data.isLoggedIn || (!reset && (this.data.loading || this.data.loadingMore))) return
     const requestVersion = ((this as any)._notificationRequest || 0) + 1
     ;(this as any)._notificationRequest = requestVersion
     const isFirstPage = this.data.page === 1
@@ -196,6 +206,10 @@ Page({
   },
 
   onPullDownRefresh() {
+    if (!this.data.isLoggedIn) {
+      wx.stopPullDownRefresh()
+      return
+    }
     Promise.all([this.refreshNotifications(), this.loadUnreadCount()]).finally(() => wx.stopPullDownRefresh())
   },
 

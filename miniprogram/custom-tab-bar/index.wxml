@@ -1,10 +1,13 @@
 <view class="tab-bar">
   <view class="tab-inner">
     <view wx:for="{{entries}}" wx:key="key"
-      class="tab-item {{selected === item.index ? 'active' : ''}}"
+      class="tab-item {{item.key === 'map' ? 'tab-map' : ''}} {{selected === item.index ? 'active' : ''}}"
       data-key="{{item.key}}" bindtap="switchTab" hover-class="tab-item-pressed"
       role="button" aria-label="{{item.label}}">
-      <icon name="{{item.icon}}" size="35rpx" color="{{selected === item.index ? '#174d5e' : 'rgba(255,255,255,0.83)'}}" />
+      <view wx:if="{{item.key === 'map'}}" class="tab-map-badge">
+        <icon name="{{item.icon}}" size="48rpx" color="{{selected === item.index ? '#174d5e' : '#ffffff'}}" />
+      </view>
+      <icon wx:else name="{{item.icon}}" size="36rpx" color="{{selected === item.index ? '#174d5e' : 'rgba(255,255,255,0.88)'}}" />
       <text class="tab-label">{{item.label}}</text>
     </view>
   </view>

@@ -5,7 +5,7 @@ import { campusStore } from '../../store/campus'
 import { authStore } from '../../store/auth'
 import { createPost, listCategories, suggestPost } from '../../services/posts'
 import { getSchoolSettings } from '../../services/schools'
-import { navigateToTab, syncTabBarForPage } from '../../utils/tab-navigation'
+import { navigateToTab } from '../../utils/tab-navigation'
 import type { Category, PostImage } from '../../types'
 import { canWriteInCurrentSchool } from '../../utils/campus-permission'
 
@@ -81,7 +81,6 @@ Page({
   },
 
   onLoad() {
-    syncTabBarForPage(3)
     ;(this as any)._unsubscribeAuth = authStore.subscribe(state => {
       this.setData({ canWrite: canWriteInCurrentSchool(state.user, campusStore.getState().currentSchool?.id) })
     })
@@ -91,7 +90,6 @@ Page({
   },
 
   onShow() {
-    syncTabBarForPage(3)
     // 游客打开发布页时立即提醒，并返回首页，不让游客停留在写操作表单中。
     if (!authStore.getState().isLoggedIn) {
       if ((this as any)._guestRedirecting) return

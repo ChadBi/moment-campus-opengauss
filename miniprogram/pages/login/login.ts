@@ -33,6 +33,13 @@ Page({
     countdown: 0,
     loading: false,
     errorMsg: '',
+    returnTab: '/pages/profile/profile',
+  },
+
+  onLoad(options: Record<string, string | undefined>) {
+    if (options?.from === 'notifications') {
+      this.setData({ returnTab: '/pages/notifications/notifications' })
+    }
   },
 
   async onWechatLogin() {
@@ -181,7 +188,7 @@ Page({
     if (previousSchoolCode !== boundSchool.code) clearSchoolCache(previousSchoolCode)
     campusStore.setSchool(boundSchool)
     wx.showToast({ title: '登录成功', icon: 'success' })
-    setTimeout(() => navigateToTab('/pages/profile/profile'), 500)
+    setTimeout(() => navigateToTab(this.data.returnTab), 500)
   },
 
   onUnload() {

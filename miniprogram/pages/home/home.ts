@@ -4,7 +4,7 @@ import { campusStore } from '../../store/campus'
 import { cachedFetch } from '../../utils/cache'
 import { getRecommendations } from '../../services/schools'
 import { listCategories, listHotPosts, listPosts } from '../../services/posts'
-import { navigateToTab, syncTabBarForPage } from '../../utils/tab-navigation'
+import { syncTabBarForPage } from '../../utils/tab-navigation'
 import { requireLogin } from '../../utils/auth-guard'
 import type { Category, Post } from '../../types'
 
@@ -38,7 +38,7 @@ Page({
   },
 
   onLoad() {
-    syncTabBarForPage(0)
+    syncTabBarForPage('/pages/home/home')
     ;(this as any)._unsubscribeAuth = authStore.subscribe(state => {
       const identity = state.user?.id ?? null
       const previous = (this as any)._homeIdentity
@@ -92,7 +92,7 @@ Page({
   },
 
   onShow() {
-    syncTabBarForPage(0)
+    syncTabBarForPage('/pages/home/home')
     void this.refreshSection()
   },
 
@@ -277,6 +277,10 @@ Page({
   },
 
   goToPublish() {
-    if (requireLogin('登录后即可发布帖子')) navigateToTab('/pages/publish/publish')
+    if (requireLogin('登录后即可发布帖子')) wx.navigateTo({ url: '/pages/publish/publish' })
+  },
+
+  goToSearch() {
+    wx.navigateTo({ url: '/pages/search/search' })
   },
 })

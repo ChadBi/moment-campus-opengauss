@@ -14,8 +14,24 @@
 
 .school-info {
   min-width: 0;
-  max-width: 64%;
+  max-width: 50%;
   background: var(--lake-light);
+}
+
+.home-top-actions {
+  display: flex;
+  align-items: center;
+  gap: 8rpx;
+  flex: none;
+}
+
+.search-entry,
+.publish-entry {
+  padding: 0 12rpx;
+}
+
+.search-entry {
+  color: var(--lake);
 }
 
 .school-info icon,
