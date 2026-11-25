@@ -5,10 +5,7 @@ declare const __ENV__: string | undefined
 export type MiniProgramEnv = 'dev' | 'experience' | 'prod'
 
 // 模拟器直连本机。真机无法访问电脑的 localhost，改用开发机的局域网地址。
-// 真机调试换 Wi-Fi / 网段时，需同步更新以下三个局域网地址：
-//   1. miniprogram/config/env.ts              → DEV_LAN_HOST
-//   2. miniprogram/skills/moment-campus/utils/util.js    → DEV_LAN_HOST 常量（resolveImageUrl 拼接 /uploads/）
-//   3. miniprogram/skills/moment-campus/utils/request.js → DEV_LAN_HOST 常量（BASE_URL 拼接）
+// 真机开发换网段时，同步更新本文件和独立分包 skills/moment-campus/utils/env.js 的局域网地址。
 // 一键查本机局域网 IP：Get-NetIPAddress -AddressFamily IPv4 | ? IPAddress -notlike '127.*' | ? IPAddress -notlike '169.254.*' | select InterfaceAlias,IPAddress
 const DEV_LAN_HOST = '192.168.3.10'
 const DEVTOOLS_HOST = '127.0.0.1'
