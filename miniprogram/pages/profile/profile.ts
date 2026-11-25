@@ -357,7 +357,7 @@ Page({
     try {
       const educationEmail = (this.data.educationEmail || '').trim().toLowerCase()
       if (!educationEmail || !educationEmail.includes('@')) {
-        wx.showToast({ title: '请填写教育邮箱', icon: 'none' })
+        wx.showToast({ title: '请输入有效的邮箱地址', icon: 'none' })
         return
       }
       const res: any = await sendEducationEmail(educationEmail)
@@ -367,10 +367,9 @@ Page({
       })
       const msg = (res && res.message) || '验证码已发送至邮箱，请查收'
       if (res && res.code) {
-        // 兜底场景：邮件发送失败，直接弹窗显示验证码
         wx.showModal({
-          title: '验证码',
-          content: `您的验证码是：${res.code}\n\n（邮件发送失败，可直接输入此验证码完成认证）`,
+          title: '测试验证码',
+          content: String(res.code),
           showCancel: false,
           confirmText: '我知道了',
         })
@@ -699,7 +698,7 @@ Page({
   onUnbindEducationEmailTap() {
     if (!this.data.educationEmail) return
     wx.showModal({
-      title: '解除教育邮箱绑定',
+      title: '解除认证邮箱绑定',
       content: '将向当前手机号发送验证码，确认后会恢复未认证状态。',
       success: async first => {
         if (!first.confirm) return

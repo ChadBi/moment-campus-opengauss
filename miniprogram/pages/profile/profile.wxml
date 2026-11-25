@@ -365,10 +365,10 @@
         </block>
 
         <block wx:else>
-           <text class="verify-desc">提交当前学校教育邮箱并完成验证码校验。认证后昵称旁会显示「已认证」徽标，教育邮箱不会作为登录凭证。</text>
+           <text class="verify-desc">填写能收信的邮箱，再输入邮件中的验证码。认证后昵称旁会显示「已认证」徽标。</text>
 
           <block wx:if="{{verifyStep === 'form'}}">
-             <view class="form-item"><text class="form-label">教育邮箱</text><input class="form-input" type="text" placeholder="name@school.edu.cn" placeholder-class="ph" value="{{educationEmail}}" bindinput="onEducationEmailInput" /></view>
+             <view class="form-item"><text class="form-label">邮箱地址</text><input class="form-input" type="text" placeholder="name@example.com" placeholder-class="ph" value="{{educationEmail}}" bindinput="onEducationEmailInput" /></view>
             <view
               class="verify-send-btn {{verifySending ? 'disabled' : ''}}"
               bindtap="onSendVerifyCode"
@@ -471,7 +471,7 @@
     </view>
     <view wx:if="{{isLoggedIn && educationEmail}}" class="settings-item danger" bindtap="onUnbindEducationEmailTap" hover-class="settings-item-hover" hover-stay-time="120">
       <view class="settings-icon-wrap"><icon name="link-2" size="32rpx" color="#cd5852" /></view>
-      <text class="settings-label">解除教育邮箱绑定</text><icon name="chevron-right" size="32rpx" color="#9aabae" />
+      <text class="settings-label">解除认证邮箱绑定</text><icon name="chevron-right" size="32rpx" color="#9aabae" />
     </view>
     <view class="settings-item" bindtap="goToAgreement" hover-class="settings-item-hover" hover-stay-time="120">
       <view class="settings-icon-wrap">

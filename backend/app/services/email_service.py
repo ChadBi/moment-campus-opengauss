@@ -3,8 +3,7 @@
 配置（仅存 .env.opengauss，不进文档/Git）：
     SMTP_HOST / SMTP_PORT / SMTP_USER / SMTP_PASS（QQ 邮箱授权码）/ SMTP_FROM
 
-未配置 SMTP_HOST 时视为"无邮件能力"：send_verification_email 返回 False，
-由调用方（verify-campus/send）回退为 dev 直接返回验证码（演示闭环）。
+未配置 SMTP 或发送失败时，send_verification_email 返回 False。
 """
 import smtplib
 import ssl
@@ -77,5 +76,4 @@ def send_verification_email(
             server.sendmail(from_addr, [to_email], msg.as_string())
         return True
     except Exception:
-        # 邮件发送失败不阻塞认证主流程：调用方回退 dev 展示验证码
         return False

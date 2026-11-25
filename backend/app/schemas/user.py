@@ -164,19 +164,18 @@ class ResetPasswordResponse(BaseModel):
 
 # B-01: 校园身份认证（教育邮箱只用于认证，不作为登录凭证）
 class CampusVerifySendRequest(BaseModel):
-    """发起校园身份认证：提交当前学校允许的教育邮箱。"""
+    """发起校园身份认证：提交用于接收验证码的邮箱。"""
     education_email: EmailStr
 
 
 class CampusVerifySendResponse(BaseModel):
     """校园身份认证 send 响应。
 
-    production（SMTP 已配置）：仅 message，验证邮件已发送。
-    本地开发（APP_ENV in opengauss/demo/test 或 DEBUG=true 或 SMTP 未配置）：
-    附加 6 位 code 便于测试链路打通（无邮件服务）。
+    线上发送验证邮件，响应只提供发送结果。
+    APP_ENV=test 时附加 6 位 code 供自动化测试使用。
     """
     message: str
-    code: Optional[str] = Field(None, description="6 位验证码；仅本地开发环境返回")
+    code: Optional[str] = Field(None, description="6 位验证码，仅自动化测试环境返回")
 
 
 class CampusVerifyConfirmRequest(BaseModel):

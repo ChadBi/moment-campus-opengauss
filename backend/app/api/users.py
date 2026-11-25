@@ -1,4 +1,5 @@
-from fastapi import APIRouter, Depends, UploadFile, File, Query, Request
+from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Query, Request, status
+from starlette.concurrency import run_in_threadpool
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, func, delete
 from sqlalchemy.orm import selectinload, joinedload
@@ -36,8 +37,7 @@ from app.core.exceptions import BadRequestException, NotFoundException, Forbidde
 from app.core.campus import get_registration_school_id, is_registration_school
 from app.core.tenant import TenantContext, get_tenant_context
 from app.config import settings
-# B-01 注册/认证共用的教育邮箱域名校验（仅允许学校配置的教育邮箱域名）
-from app.services.school_domain import ensure_email_matches_school_domains
+from app.services import email_service
 from app.services.sms import send_sms_code, verify_sms_code
 
 router = APIRouter(prefix="/users", tags=["用户"])
@@ -107,7 +107,7 @@ async def complete_onboarding(
     return current_user
 
 
-@router.post("/me/education-email/send", response_model=CampusVerifySendResponse, summary="发送教育邮箱认证验证码")
+@router.post("/me/education-email/send", response_model=CampusVerifySendResponse, summary="发送校园认证邮箱验证码")
 @router.post("/me/verify-campus/send", response_model=CampusVerifySendResponse, include_in_schema=False)
 async def send_campus_verify(
     data: CampusVerifySendRequest,
@@ -116,17 +116,7 @@ async def send_campus_verify(
     db: AsyncSession = Depends(get_db),
     tenant: TenantContext = Depends(get_tenant_context),
 ):
-    """发起教育邮箱认证。
-
-    业务规则：
-    - 已认证用户不能再发起（返回 400）
-    - 教育邮箱必须命中注册学校允许域名
-    - 教育邮箱全局唯一，一个邮箱只能绑定一个手机号账号
-    - 生成一次性 6 位数字验证码（10 分钟有效），DB 仅存 SHA-256 哈希
-    - 通过 SMTP 发送只包含验证码的验证邮件
-    - SMTP 未配置或本地开发环境（APP_ENV in opengauss/demo/test 或 DEBUG=true）：
-      响应中携带 code 供测试链路打通（无邮件服务）
-    """
+    """为注册学校的账号向任意有效邮箱发送一次性认证验证码。"""
     registration_school_id = get_registration_school_id(current_user)
     if current_user.role != "super_admin" and not is_registration_school(current_user, tenant.school_id):
         raise ForbiddenException(detail="校园身份认证仅适用于注册时选择的学校")
@@ -135,83 +125,51 @@ async def send_campus_verify(
         raise BadRequestException(detail="您已完成校园身份认证，无需重复认证")
 
     education_email = str(data.education_email).strip().lower()
-    await ensure_email_matches_school_domains(
-        db, registration_school_id, education_email, require_email=True
-    )
-
     existing_email = await db.execute(select(User).where(User.education_email == education_email))
     existing_owner = existing_email.scalar_one_or_none()
     if existing_owner is not None and existing_owner.id != current_user.id:
         raise ConflictException(detail="该教育邮箱已绑定其他账号")
 
-    # 生成一次性 6 位验证码
-    code = _generate_verification_code()
-    token_hash = _hash_token(code)
-    expires_at = datetime.now() + timedelta(minutes=CAMPUS_VERIFY_CODE_EXPIRE_MINUTES)
+    school_name = await db.scalar(
+        select(School.name).where(School.id == registration_school_id, School.is_active.is_(True))
+    )
+    if school_name is None:
+        raise BadRequestException(detail="注册学校不存在或已停用")
 
+    code = _generate_verification_code()
+    expose_test_code = _should_return_campus_verify_code()
+    if not expose_test_code:
+        sent = await run_in_threadpool(
+            email_service.send_verification_email,
+            to_email=education_email,
+            school_name=school_name,
+            code=code,
+        )
+        if not sent:
+            raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="认证邮件发送失败，请稍后重试")
+
+    now = datetime.now()
     client_ip = request.client.host if request.client else None
     db.add(CampusVerifyToken(
         user_id=current_user.id,
         school_id=registration_school_id,
         target_email=education_email,
-        token_hash=token_hash,
-        expires_at=expires_at,
+        token_hash=_hash_token(code),
+        expires_at=now + timedelta(minutes=CAMPUS_VERIFY_CODE_EXPIRE_MINUTES),
         used_at=None,
-        created_at=datetime.now(),
+        created_at=now,
         ip_address=client_ip,
     ))
     await db.commit()
 
-    # 尝试通过 SMTP 发送验证邮件；仅pytest测试环境直接返回code，其他环境都尝试发邮件
-    import logging
-    logger = logging.getLogger(__name__)
-    from app.services import email_service
-    school_row = await db.scalar(
-        select(School.name).where(School.id == registration_school_id)
-    )
-    school_name = school_row or ""
-
-    code_in_response = None
-    sent = False
-
-    if _should_return_campus_verify_code():
-        # pytest测试环境：直接返回code，不发邮件
-        code_in_response = code
-        message = (
-            f"6 位验证码已生成（{CAMPUS_VERIFY_CODE_EXPIRE_MINUTES} 分钟内有效），测试环境直接返回：{code}"
-        )
-    else:
-        # 非测试环境（含opengauss复赛演示）：优先发送真实邮件
-        if email_service.smtp_configured():
-            try:
-                sent = email_service.send_verification_email(
-                    to_email=education_email,
-                    school_name=school_name,
-                    code=code,
-                )
-            except Exception as e:
-                logger.error(f"发送验证邮件失败: {e}", exc_info=True)
-                sent = False
-
-        if sent:
-            message = (
-                f"6 位验证码已发送至 {education_email}，请查收邮件并在页面输入"
-                f"（{CAMPUS_VERIFY_CODE_EXPIRE_MINUTES} 分钟内有效）"
-            )
-        else:
-            # SMTP未配置或发送失败：兜底返回code，保证演示不中断
-            code_in_response = code
-            message = (
-                f"6 位验证码已生成（{CAMPUS_VERIFY_CODE_EXPIRE_MINUTES} 分钟内有效）；"
-                f"邮件发送失败，请使用页面显示的验证码完成认证"
-            )
-
-    if code_in_response is not None:
+    if expose_test_code:
         return CampusVerifySendResponse(
-            message=message,
-            code=code_in_response,
+            message=f"测试验证码已生成（{CAMPUS_VERIFY_CODE_EXPIRE_MINUTES} 分钟内有效）",
+            code=code,
         )
-    return CampusVerifySendResponse(message=message)
+    return CampusVerifySendResponse(
+        message=f"验证码已发送，请查收邮件（{CAMPUS_VERIFY_CODE_EXPIRE_MINUTES} 分钟内有效）"
+    )
 
 
 @router.post("/me/education-email/confirm", response_model=CampusVerifyConfirmResponse, summary="确认教育邮箱认证")
