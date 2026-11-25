@@ -37,6 +37,7 @@ Page({
     hasMore: false,
     loadingMore: false,
     // AI 分析
+    aiPrompts: ['最近有什么失物招领？', '有人一起组队自习或运动吗？', '有哪些二手物品在转让？'],
     aiIntent: '' as string,
     aiReasons: [] as string[],
     aiMatchReasons: {} as Record<string, string[]>,

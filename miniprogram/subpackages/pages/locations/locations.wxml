@@ -157,6 +157,10 @@
         <view class="location-detail-heading">
           <text class="panel-title">{{detail && detail.location.name || '地点详情'}}</text>
           <text wx:if="{{detail}}" class="page-subtitle">{{schoolName}} · {{detail.location.categoryLabel}}</text>
+          <view wx:if="{{detail}}" class="location-detail-meta">
+            <text wx:if="{{detail.location.is_verified}}" class="verified-badge">官方核验</text>
+            <text>{{detail.location.avgScoreText}}{{detail.location.rating_count ? ' 分' : ''}} · {{detail.location.review_count}} 条评价</text>
+          </view>
         </view>
         <view wx:if="{{detail}}" class="campus-chip" bindtap="goToLocationMap" hover-class="campus-pressed" role="button">
           <icon name="map-pin" size="28rpx" color="#174d5e" /><text>地图定位</text>
@@ -224,13 +228,18 @@
               </view>
             </view>
             <view wx:if="{{detail.summary.sources.length}}" class="summary-sources">
-              <text class="knowledge-note">来源卡片</text>
-              <view wx:for="{{detail.summary.sources}}" wx:key="key" class="source-card">
-                <text wx:if="{{item.source_type === 'post'}}" class="source-title source-link" data-id="{{item.source_id}}" bindtap="onRelatedPostTap" role="button">{{item.title || item.author_name || item.kind}}</text>
-                <text wx:else class="source-title">{{item.title || item.author_name || item.kind}}</text>
-                <text wx:if="{{item.snippet}}" class="source-snippet">{{item.snippet}}</text>
-                <text class="knowledge-note">{{item.kind}}{{item.dateLabel ? ' · ' + item.dateLabel : ''}}</text>
+              <view class="summary-disclosure" bindtap="toggleSummarySources" hover-class="campus-pressed" role="button" aria-expanded="{{summarySourcesOpen}}">
+                <text>{{summarySourcesOpen ? '收起来源' : '查看 ' + detail.summary.sources.length + ' 条来源'}}</text>
+                <icon name="{{summarySourcesOpen ? 'chevron-up' : 'chevron-down'}}" size="24rpx" color="#174d5e" />
               </view>
+              <block wx:if="{{summarySourcesOpen}}">
+                <view wx:for="{{detail.summary.sources}}" wx:key="key" class="source-card">
+                  <text wx:if="{{item.source_type === 'post'}}" class="source-title source-link" data-id="{{item.source_id}}" bindtap="onRelatedPostTap" role="button">{{item.title || item.author_name || item.kind}}</text>
+                  <text wx:else class="source-title">{{item.title || item.author_name || item.kind}}</text>
+                  <text wx:if="{{item.snippet}}" class="source-snippet">{{item.snippet}}</text>
+                  <text class="knowledge-note">{{item.kind}}{{item.dateLabel ? ' · ' + item.dateLabel : ''}}</text>
+                </view>
+              </block>
             </view>
             <view wx:if="{{detail.summary.conflicts.length}}" class="conflict-box">
               <text>存在相互矛盾的信息：</text>

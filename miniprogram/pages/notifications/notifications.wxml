@@ -1,90 +1,66 @@
 <view class="notifications-page">
-  <view class="campus-page-heading">通知</view>
-  <!-- 顶部操作栏 -->
-  <view class="action-bar">
-    <view class="unread-info">
-      <text wx:if="{{unreadCount > 0}}" class="unread-text">{{unreadCount}} 条未读</text>
-      <text wx:else class="unread-text unread-text-empty">全部已读</text>
-    </view>
-    <view
-      class="mark-all-btn {{markingAllRead || unreadCount === 0 ? 'disabled' : ''}}"
-      bindtap="onMarkAllRead"
-      hover-class="{{markingAllRead || unreadCount === 0 ? '' : 'mark-all-btn-hover'}}"
-      hover-stay-time="120">
-      <icon wx:if="{{markingAllRead}}" name="refresh-cw" size="24rpx" color="#6a7d81" />
-      <icon wx:else name="check-circle" size="24rpx" color="#174d5e" />
-      <text>{{markingAllRead ? '处理中...' : '全部标为已读'}}</text>
+  <view class="notification-heading">
+    <text class="notification-heading-title">通知</text>
+    <view class="campus-chip notification-settings" bindtap="goToPreferences" hover-class="campus-pressed" role="button">
+      <icon name="settings" size="27rpx" color="#174d5e" />
+      <text>通知偏好</text>
     </view>
   </view>
 
-  <!-- 类型筛选 Tab -->
-  <scroll-view class="type-tabs" scroll-x="true" enhanced="true" show-scrollbar="{{false}}">
-    <view
-      wx:for="{{typeTabs}}"
-      wx:key="key"
-      class="campus-chip type-tab {{activeType === item.key ? 'campus-chip-active' : ''}}"
-      data-key="{{item.key}}"
-      bindtap="onTypeTabTap"
-      hover-class="campus-pressed"
-      hover-stay-time="120">
-      <text>{{item.label}}</text>
+  <view class="notification-controls">
+    <view class="read-filters" aria-label="通知状态">
+      <view class="read-filter {{!unreadOnly ? 'read-filter-active' : ''}}" data-filter="all" bindtap="onReadFilterTap" role="button" aria-pressed="{{!unreadOnly}}">全部</view>
+      <view class="read-filter {{unreadOnly ? 'read-filter-active' : ''}}" data-filter="unread" bindtap="onReadFilterTap" role="button" aria-pressed="{{unreadOnly}}">
+        <text>未读</text>
+        <text wx:if="{{unreadCount}}" class="unread-count">{{unreadCount > 99 ? '99+' : unreadCount}}</text>
+      </view>
+    </view>
+    <view wx:if="{{unreadCount || markingAllRead}}" class="mark-all-btn {{markingAllRead ? 'mark-all-busy' : ''}}" bindtap="onMarkAllRead" hover-class="campus-pressed" role="button">
+      <icon name="check-circle" size="24rpx" color="#174d5e" />
+      <text>{{markingAllRead ? '处理中…' : '全部标为已读'}}</text>
+    </view>
+  </view>
+
+  <scroll-view class="type-tabs" scroll-x enhanced show-scrollbar="{{false}}" aria-label="通知类型">
+    <view class="type-tab-row">
+      <view wx:for="{{typeTabs}}" wx:key="key" class="campus-chip {{activeType === item.key ? 'campus-chip-active' : ''}}" data-key="{{item.key}}" bindtap="onTypeTabTap" hover-class="campus-pressed" role="button" aria-pressed="{{activeType === item.key}}">
+        <text>{{item.label}}</text>
+      </view>
     </view>
   </scroll-view>
 
-  <!-- 通知列表 -->
   <view class="notification-list">
-    <!-- 加载中：骨架屏 -->
-    <view wx:if="{{loading && notifications.length === 0}}" class="loading-skeleton">
+    <block wx:if="{{loading && !notifications.length}}">
       <skeleton variant="list-item" />
       <skeleton variant="list-item" />
       <skeleton variant="list-item" />
-      <skeleton variant="list-item" />
-    </view>
+    </block>
+    <empty-state wx:elif="{{loadError && !notifications.length}}" icon="alert-circle" title="通知加载失败" hint="{{loadError}}" action-text="重试" bind:action="refreshNotifications" />
+    <empty-state wx:elif="{{!notifications.length}}" icon="bell" title="{{unreadOnly ? '没有未读通知' : '没有匹配的通知'}}" />
 
-    <!-- 空状态 -->
-    <view wx:elif="{{loadError && notifications.length === 0}}" class="empty-result-wrap">
-      <empty-state icon="alert-circle" title="通知加载失败" hint="{{loadError}}" action-text="重试" bind:action="refreshNotifications" />
-    </view>
-    <view wx:elif="{{notifications.length === 0}}" class="empty-result-wrap">
-      <empty-state
-        icon="bell"
-        title="暂无通知"
-        hint="新的消息会显示在这里"
-      />
-    </view>
-
-    <!-- 列表项 -->
-    <view
-      wx:for="{{notifications}}"
-      wx:key="id"
-      class="notification-item {{!item.is_read ? 'unread' : ''}}"
-      data-id="{{item.id}}"
-      bindtap="onNotificationTap"
-      hover-class="notification-item-hover"
-      hover-stay-time="120">
-      <view class="noti-avatar type-{{item.type}}">
-        <icon name="{{item.type_icon}}" size="36rpx" color="#ffffff" />
-      </view>
-      <view class="noti-body">
-        <view class="noti-title-row">
-          <text class="noti-title">{{item.title}}</text>
-          <view wx:if="{{!item.is_read}}" class="unread-dot"></view>
+    <view wx:else class="notification-inbox">
+      <view wx:for="{{notifications}}" wx:key="id" class="notification-item {{!item.is_read ? 'unread' : ''}}" data-id="{{item.id}}" bindtap="onNotificationTap" hover-class="notification-item-hover" role="button">
+        <view class="noti-avatar">
+          <icon name="{{item.type_icon}}" size="30rpx" color="#174d5e" />
         </view>
-        <text wx:if="{{item.content}}" class="noti-content text-ellipsis-2">{{item.content}}</text>
-        <view class="noti-footer">
-          <text class="noti-type type-{{item.type}}">{{item.type_label}}</text>
-          <text class="noti-time">{{item.created_at_text}}</text>
+        <view class="noti-body">
+          <view class="noti-meta">
+            <text>{{item.type_label}}</text>
+            <text class="noti-time">{{item.created_at_text}}</text>
+          </view>
+          <view class="noti-title-row">
+            <text class="noti-title">{{item.title}}</text>
+            <text wx:if="{{!item.is_read}}" class="unread-dot" aria-label="未读"></text>
+          </view>
+          <text wx:if="{{item.content}}" class="noti-content {{expandedId === item.id ? 'noti-content-open' : 'text-ellipsis-2'}}">{{item.content}}</text>
         </view>
+        <icon wx:if="{{item.href}}" name="chevron-right" size="25rpx" color="#6a7d81" />
+        <icon wx:elif="{{item.content}}" name="{{expandedId === item.id ? 'chevron-up' : 'chevron-down'}}" size="25rpx" color="#6a7d81" />
       </view>
     </view>
 
-    <!-- 加载更多 -->
-    <view wx:if="{{loadingMore}}" class="loading-more">
-      <view class="loading-spinner-sm"></view>
-      <text>加载更多...</text>
-    </view>
-    <view wx:if="{{!hasMore && notifications.length > 0 && !loadingMore}}" class="no-more">
-      <text>没有更多了</text>
-    </view>
+    <view wx:if="{{loadError && notifications.length}}" class="notice-footer notification-retry" bindtap="retryMore" role="button">加载失败，点击重试</view>
+    <view wx:elif="{{loadingMore}}" class="notice-footer">加载中…</view>
+    <view wx:elif="{{!hasMore && notifications.length}}" class="notice-footer">已显示全部通知</view>
   </view>
 </view>

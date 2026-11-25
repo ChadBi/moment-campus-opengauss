@@ -35,6 +35,14 @@
 
   <!-- ============== 未搜索：历史 + 热门标签 ============== -->
   <view wx:if="{{!hasSearched}}" class="suggest-wrap">
+    <view wx:if="{{mode === 'ai'}}" class="ai-prompts">
+      <view class="ai-prompt-heading">快捷提问</view>
+      <view wx:for="{{aiPrompts}}" wx:key="*this" class="ai-prompt" data-keyword="{{item}}" bindtap="onTagTap" hover-class="campus-pressed" role="button">
+        <icon name="sparkles" size="24rpx" color="#a9471d" />
+        <text>{{item}}</text>
+        <icon name="chevron-right" size="25rpx" color="#6a7d81" />
+      </view>
+    </view>
     <view wx:if="{{history.length > 0}}" class="section">
       <view class="section-header">
         <view class="section-title-wrap">
@@ -80,19 +88,12 @@
       </view>
     </view>
 
-    <view wx:if="{{history.length === 0 && hotTags.length === 0}}" class="empty-suggest-wrap">
+    <view wx:if="{{mode === 'normal' && history.length === 0 && hotTags.length === 0}}" class="empty-suggest-wrap">
       <empty-state
         icon="search"
         title="输入关键词开始搜索"
-        hint="{{mode === 'ai' ? 'AI 搜索支持自然语言查询' : '试试搜索校园里的经验'}}"
+        hint="可以按帖子内容或地点名称搜索"
       />
-      <view wx:if="{{mode === 'ai'}}" class="ai-tip">
-        <icon name="sparkles" size="24rpx" color="#174d5e" />
-        <view class="ai-tip-text">
-          <text class="ai-tip-line">AI 搜索支持自然语言查询，例如：</text>
-          <text class="ai-tip-example">"昨天图书馆丢失的校园卡"</text>
-        </view>
-      </view>
     </view>
   </view>
 

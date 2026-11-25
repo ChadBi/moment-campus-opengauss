@@ -10,6 +10,26 @@ import type { Category, PostImage } from '../../types'
 import { canWriteInCurrentSchool } from '../../utils/campus-permission'
 
 const DRAFT_KEY_PREFIX = 'publish_draft'
+const EMPTY_DRAFT = {
+  title: '',
+  content: '',
+  images: [] as PostImage[],
+  locationName: '',
+  locationId: null as number | null,
+  locationLat: 0,
+  locationLng: 0,
+  hasLocation: false,
+  expiryIndex: 0,
+  isCustomExpiry: false,
+  customDays: '',
+  isAnonymous: false,
+  contactInfo: '',
+  lostType: '' as '' | 'lost' | 'found',
+  lostTypeIndex: 0,
+  draftRestored: false,
+  showAiSuggestion: false,
+  aiSuggestion: null,
+}
 
 function getDraftKey(): string {
   const schoolCode = campusStore.getState().schoolCode
@@ -36,46 +56,28 @@ function mapCategoryToClass(name: string): string {
 
 Page({
   data: {
+    ...EMPTY_DRAFT,
     categories: [] as Array<Category & { cls: string }>,
     selectedCategoryId: 0,
-    title: '',
-    content: '',
-    images: [] as PostImage[],
     maxImages: 9,
     titleMaxLen: 100,
     contentMaxLen: 5000,
-    isAnonymous: false,
     allowAnonymous: true,
-    contactInfo: '',
-    lostType: '' as '' | 'lost' | 'found',
     lostTypeVisible: false,
     lostTypeOptions: ['请选择', '丢失', '拾获'],
-    lostTypeIndex: 0,
-
-    // 位置
-    locationId: null as number | null,
-    locationName: '',
-    locationLat: 0,
-    locationLng: 0,
-    hasLocation: false,
 
     // 有效期
     expiryOptions: ['1天', '3天', '7天', '30天', '自定义'],
-    expiryIndex: 0,
-    isCustomExpiry: false,
-    customDays: '',
 
     // 状态
     submitting: false,
     loadingCategories: true,
     uploadingImage: false,
-    draftRestored: false,
     canWrite: false,
 
     // AI 助手
     aiLoading: false,
     aiSuggestion: null as any,
-    showAiSuggestion: false,
   },
 
   onLoad() {
@@ -86,8 +88,6 @@ Page({
     ;(this as any)._unsubscribeCampus = campusStore.subscribe(state => {
       this.setData({ canWrite: canWriteInCurrentSchool(authStore.getState().user, state.currentSchool?.id) })
     })
-    this.loadCategories()
-    this.restoreDraft()
   },
 
   onShow() {
@@ -109,7 +109,12 @@ Page({
     if (!this.data.canWrite) {
       wx.showToast({ title: '当前学校仅支持浏览，请切回注册学校后发布', icon: 'none' })
     }
+    this.syncDraftContext()
     this.consumeSelectedLocation()
+  },
+
+  onHide() {
+    this.saveDraftSilent()
   },
 
   onUnload() {
@@ -121,33 +126,59 @@ Page({
     this.saveDraftSilent()
   },
 
+  syncDraftContext() {
+    const current = getDraftKey()
+    const previous = (this as any)._draftKey as string | undefined
+    if (previous === current) return
+    this.saveDraftSilent()
+    ;(this as any)._draftKey = current
+    this.setData({
+      ...EMPTY_DRAFT,
+      categories: [],
+      selectedCategoryId: 0,
+      allowAnonymous: true,
+      maxImages: 9,
+      lostTypeVisible: false,
+      aiLoading: false,
+      uploadingImage: false,
+    })
+    this.restoreDraft()
+    void this.loadCategories()
+  },
+
   // ============== 分类 ==============
   async loadCategories() {
+    const draftKey = (this as any)._draftKey
     this.setData({ loadingCategories: true })
     try {
       // 分类为低频数据，走本地缓存 + 过期刷新（Task 10）
       const schoolCode = campusStore.getState().schoolCode
       const list = await cachedFetch<Category[]>('categories', () => listCategories(), { schoolCode })
+      if (draftKey !== (this as any)._draftKey) return
       const cats = list
         .filter(c => c.is_active !== false)
         .map(c => ({ ...c, cls: mapCategoryToClass(c.name) }))
       let selectedCategoryId = this.data.selectedCategoryId
-      if (!selectedCategoryId && cats.length > 0) {
-        selectedCategoryId = cats[0].id
+      if (!cats.some(item => item.id === selectedCategoryId)) {
+        selectedCategoryId = cats[0]?.id || 0
       }
       this.setData({ categories: cats, selectedCategoryId, loadingCategories: false })
       this.updateLostTypeVisibility(selectedCategoryId, cats)
       try {
         const settings = await cachedFetch<any>('school-settings', () => getSchoolSettings(), { schoolCode })
+        if (draftKey !== (this as any)._draftKey) return
         const limit = Number(settings?.image_limit)
+        const allowAnonymous = settings?.allow_anonymous !== false
         this.setData({
-          allowAnonymous: settings?.allow_anonymous !== false,
+          allowAnonymous,
+          isAnonymous: allowAnonymous && this.data.isAnonymous,
           maxImages: Number.isFinite(limit) && limit > 0 ? Math.min(limit, 9) : 9,
         })
       } catch {
         // 学校设置不可用时沿用安全默认值。
       }
     } catch (e: any) {
+      if (draftKey !== (this as any)._draftKey) return
       this.setData({ loadingCategories: false })
       wx.showToast({ title: e.message || '分类加载失败', icon: 'none' })
     }
@@ -203,17 +234,20 @@ Page({
       wx.showToast({ title: `最多${this.data.maxImages}张图片`, icon: 'none' })
       return
     }
+    const draftKey = (this as any)._draftKey
     this.setData({ uploadingImage: true })
     try {
       const urls = await chooseAndUploadImage(remain)
+      if (draftKey !== (this as any)._draftKey) return
       if (urls && urls.length > 0) {
         this.setData({ images: [...this.data.images, ...urls] })
       }
     } catch (e: any) {
+      if (draftKey !== (this as any)._draftKey) return
       const msg = (e && e.errMsg && e.errMsg.includes('cancel')) ? '' : (e.message || '图片上传失败')
       if (msg) wx.showToast({ title: msg, icon: 'none' })
     } finally {
-      this.setData({ uploadingImage: false })
+      if (draftKey === (this as any)._draftKey) this.setData({ uploadingImage: false })
     }
   },
 
@@ -241,6 +275,8 @@ Page({
       const selected: any = wx.getStorageSync('selected_location')
       if (!selected) return
       wx.removeStorageSync('selected_location')
+      const schoolId = campusStore.getState().currentSchool?.id
+      if (schoolId && selected.school_id && Number(selected.school_id) !== schoolId) return
       this.setData({
         locationId: selected.id || null,
         locationName: selected.name || '',
@@ -325,9 +361,10 @@ Page({
   },
 
   saveDraftSilent() {
-    if (!this.hasFormContent()) return
+    const draftKey = (this as any)._draftKey as string | undefined
+    if (!draftKey || !this.hasFormContent()) return
     try {
-      wx.setStorageSync(getDraftKey(), this.buildDraftData())
+      wx.setStorageSync(draftKey, this.buildDraftData())
     } catch (e) {
       // 静默
     }
@@ -379,24 +416,7 @@ Page({
       success: (res: any) => {
         if (!res.confirm) return
         try { wx.removeStorageSync(getDraftKey()) } catch (e) {}
-        this.setData({
-          title: '',
-          content: '',
-          images: [],
-          locationName: '',
-          locationId: null,
-          locationLat: 0,
-          locationLng: 0,
-          hasLocation: false,
-          expiryIndex: 0,
-          isCustomExpiry: false,
-          customDays: '',
-          isAnonymous: false,
-          contactInfo: '',
-          lostType: '',
-          lostTypeIndex: 0,
-          draftRestored: false,
-        })
+        this.setData(EMPTY_DRAFT)
         wx.showToast({ title: '已清空', icon: 'success' })
       },
     })
@@ -461,29 +481,46 @@ Page({
       return
     }
     if (this.data.submitting) return
+    if (this.data.uploadingImage) {
+      wx.showToast({ title: '请等待图片上传完成', icon: 'none' })
+      return
+    }
     const err = this.validate()
     if (err) {
       wx.showToast({ title: err, icon: 'none' })
       return
     }
     this.setData({ submitting: true })
+    const draftKey = getDraftKey()
+    let finished = false
     try {
       await createPost(this.buildPostPayload(status))
-      try { wx.removeStorageSync(getDraftKey()) } catch (e) {}
+      finished = true
+      try { wx.removeStorageSync(draftKey) } catch (e) {}
+      if (draftKey !== (this as any)._draftKey) {
+        this.setData({ submitting: false })
+        return
+      }
+      this.setData(EMPTY_DRAFT)
       wx.showToast({
         title: status === 'draft' ? '草稿已保存' : '已提交审核',
         icon: 'success',
         duration: 1200,
       })
       setTimeout(() => {
+        if (getCurrentPages().slice(-1)[0]?.route !== 'pages/publish/publish') {
+          this.setData({ submitting: false })
+          return
+        }
         wx.navigateBack({
-          fail: () => navigateToTab('/pages/home/home'),
+          success: () => this.setData({ submitting: false }),
+          fail: () => navigateToTab('/pages/home/home', { complete: () => this.setData({ submitting: false }) }),
         })
       }, 1000)
     } catch (e: any) {
       wx.showToast({ title: e.message || '操作失败', icon: 'none' })
     } finally {
-      this.setData({ submitting: false })
+      if (!finished) this.setData({ submitting: false })
     }
   },
 
@@ -496,6 +533,7 @@ Page({
       wx.showToast({ title: '请先输入标题或内容', icon: 'none' })
       return
     }
+    const draftKey = (this as any)._draftKey
     this.setData({ aiLoading: true, showAiSuggestion: true, aiSuggestion: null })
     try {
       const res = await suggestPost({
@@ -509,8 +547,10 @@ Page({
         lost_type: this.isLostFoundCategory() ? (this.data.lostType || undefined) : undefined,
         expire_at: this.computeExpiresAt(),
       })
+      if (draftKey !== (this as any)._draftKey) return
       this.setData({ aiSuggestion: res || {}, aiLoading: false })
     } catch (e: any) {
+      if (draftKey !== (this as any)._draftKey) return
       this.setData({ aiLoading: false, showAiSuggestion: false })
       wx.showToast({ title: e.message || 'AI建议获取失败', icon: 'none' })
     }

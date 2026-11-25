@@ -125,30 +125,30 @@
 
     <!-- 互动栏 -->
     <view class="action-bar">
-      <view class="action-item {{isLiked ? 'active' : ''}}" bindtap="onLike" hover-class="action-item-hover" hover-stay-time="120">
+      <view class="action-item {{isLiked ? 'active' : ''}}" bindtap="onLike" hover-class="action-item-hover" role="button" aria-pressed="{{isLiked}}">
         <icon
           name="heart"
-          size="44rpx"
+          size="34rpx"
           color="{{isLiked ? '#e67340' : '#3d5458'}}"
         />
-        <text class="action-text">{{post.like_count_text}}</text>
+        <text class="action-text">点赞 {{post.like_count_text}}</text>
       </view>
-      <view class="action-item">
-        <icon name="message-circle" size="44rpx" color="#3d5458" />
-        <text class="action-text">{{post.comment_count_text}}</text>
+      <view class="action-item" data-target="comments" bindtap="goToInteraction" hover-class="action-item-hover" role="button">
+        <icon name="message-circle" size="34rpx" color="#3d5458" />
+        <text class="action-text">评论 {{commentsCount}}</text>
       </view>
-      <view class="action-item">
-        <icon name="check-circle" size="44rpx" color="#3d5458" />
-        <text class="action-text">{{post.valid_count_text}}</text>
+      <view class="action-item" data-target="validation" bindtap="goToInteraction" hover-class="action-item-hover" role="button">
+        <icon name="check-circle" size="34rpx" color="#3d5458" />
+        <text class="action-text">验证 {{totalValidationCount}}</text>
       </view>
-      <view class="action-item" bindtap="openReport" hover-class="action-item-hover" hover-stay-time="120">
-        <icon name="alert-circle" size="44rpx" color="#3d5458" />
+      <view class="action-item" bindtap="openReport" hover-class="action-item-hover" role="button">
+        <icon name="alert-circle" size="34rpx" color="#3d5458" />
         <text class="action-text">举报</text>
       </view>
     </view>
 
     <!-- 协同验证区域 -->
-    <view class="validation-card">
+    <view id="validation" class="validation-card">
       <view class="card-title">
         <view class="title-left">
           <icon name="shield" size="36rpx" color="#174d5e" />
@@ -205,7 +205,7 @@
     </view>
 
     <!-- 评论区 -->
-    <view class="comments-card">
+    <view id="comments" class="comments-card">
       <view class="card-title">
         <view class="title-left">
           <icon name="message-circle" size="36rpx" color="#174d5e" />
@@ -218,7 +218,6 @@
         compact
         icon="message-square"
         title="暂无评论"
-        hint="快来抢沙发吧"
       />
 
       <view wx:for="{{comments}}" wx:key="id" class="comment-item">

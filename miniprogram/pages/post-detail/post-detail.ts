@@ -185,6 +185,13 @@ Page({
     if (id) wx.navigateTo({ url: `/subpackages/pages/locations/locations?id=${id}` })
   },
 
+  goToInteraction(e: any) {
+    const target = e.currentTarget.dataset.target
+    if (target === 'comments' || target === 'validation') {
+      wx.pageScrollTo({ selector: `#${target}`, duration: 180 })
+    }
+  },
+
   // ============== 验证统计 ==============
   async loadValidationStats() {
     try {

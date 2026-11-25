@@ -371,6 +371,28 @@
   flex-direction: column;
 }
 
+.location-detail-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8rpx;
+  margin-top: 8rpx;
+  color: var(--ink-2);
+  font-size: 23rpx;
+}
+
+.summary-disclosure {
+  display: flex;
+  min-height: 60rpx;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10rpx;
+  border-top: 1rpx solid var(--line);
+  color: var(--lake);
+  font-size: 24rpx;
+  font-weight: 600;
+}
+
 @keyframes panelUp {
   from { transform: translateY(40rpx); opacity: 0.6; }
   to { transform: translateY(0); opacity: 1; }

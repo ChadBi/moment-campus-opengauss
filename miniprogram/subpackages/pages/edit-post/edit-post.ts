@@ -331,6 +331,10 @@ Page({
 
   async savePost(targetStatus: 'draft' | 'pending') {
     if (this.data.submitting) return
+    if (this.data.uploadingImage) {
+      wx.showToast({ title: '请等待图片上传完成', icon: 'none' })
+      return
+    }
     const err = this.validate()
     if (err) {
       wx.showToast({ title: err, icon: 'none' })
@@ -349,7 +353,7 @@ Page({
           fail: () => resolve(false),
         })
       })
-      if (!confirmed) return
+      if (!confirmed || this.data.submitting) return
     }
 
     this.setData({ submitting: true })

@@ -68,7 +68,7 @@ Page({
     loadingPosts: false,
     loadingMorePosts: false,
 
-    // 顶部分区切换：我的帖子 / 浏览历史
+    // 我的帖子、浏览历史和账号设置分别展示
     activeSection: 'posts',
 
     // 浏览历史
@@ -107,13 +107,18 @@ Page({
     ;(this as any)._lastProfileRefreshAt = 0
     ;(this as any)._profileRefreshPromise = null
     ;(this as any)._lastSchoolId = 0
-    authStore.subscribe(state => {
+    ;(this as any)._unsubscribeAuth = authStore.subscribe(state => {
+      const identity = state.user?.id ?? null
+      if ((this as any)._profileIdentity !== identity) {
+        ;(this as any)._profileIdentity = identity
+        this.invalidateProfileRequests()
+      }
       this.setData({ isLoggedIn: state.isLoggedIn })
       if (state.isLoggedIn && state.user) {
         this.applyUser(state.user)
       }
     })
-    campusStore.subscribe(state => {
+    ;(this as any)._unsubscribeCampus = campusStore.subscribe(state => {
       const nextSchoolId = state.currentSchool?.id || 0
       const prevSchoolId = (this as any)._lastSchoolId || 0
       const schoolChanged = prevSchoolId !== 0 && nextSchoolId !== prevSchoolId
@@ -125,10 +130,15 @@ Page({
       if (this.data.user) this.applyUser(this.data.user)
       // 切换学校后强制刷新个人主页数据（清空旧学校帖子/历史，加载新学校数据）
       if (schoolChanged && authStore.getState().isLoggedIn) {
+        this.invalidateProfileRequests()
         ;(this as any)._profileLoaded = false
         ;(this as any)._lastProfileRefreshAt = 0
         this.setData({
           posts: [],
+          loadingPosts: false,
+          loadingMorePosts: false,
+          loadingHistory: false,
+          loadingMoreHistory: false,
           history: [],
           page: 1,
           hasMore: true,
@@ -146,6 +156,19 @@ Page({
         this.refreshProfile(true)
       }
     })
+  },
+
+  onUnload() {
+    ;(this as any)._unsubscribeAuth?.()
+    ;(this as any)._unsubscribeCampus?.()
+    this.invalidateProfileRequests()
+  },
+
+  invalidateProfileRequests() {
+    ;(this as any)._profileRevision = ((this as any)._profileRevision || 0) + 1
+    ;(this as any)._postsRequest = ((this as any)._postsRequest || 0) + 1
+    ;(this as any)._profileRefreshPromise = null
+    ;(this as any)._profileLoaded = false
   },
 
   async onShow() {
@@ -174,6 +197,11 @@ Page({
         memberships: [],
         posts: [],
         history: [],
+        loadingPosts: false,
+        loadingMorePosts: false,
+        loadingHistory: false,
+        loadingMoreHistory: false,
+        activeSection: 'posts',
         verifyStep: 'form',
         verifyCode: '',
         devCode: '',
@@ -207,8 +235,10 @@ Page({
     ;(this as any)._profileRefreshPromise = refreshPromise
     try {
       await refreshPromise
-      ;(this as any)._profileLoaded = true
-      ;(this as any)._lastProfileRefreshAt = Date.now()
+      if ((this as any)._profileRefreshPromise === refreshPromise) {
+        ;(this as any)._profileLoaded = true
+        ;(this as any)._lastProfileRefreshAt = Date.now()
+      }
     } finally {
       if ((this as any)._profileRefreshPromise === refreshPromise) {
         ;(this as any)._profileRefreshPromise = null
@@ -234,22 +264,28 @@ Page({
   },
 
   async loadUser() {
+    const revision = (this as any)._profileRevision
     this.setData({ loadingUser: true })
     try {
       const user = await getMe()
+      if (revision !== (this as any)._profileRevision) return
       this.applyUser(user)
       authStore.setUser(user)
     } catch (e: any) {
-      wx.showToast({ title: e.message || '加载用户信息失败', icon: 'none' })
+      if (revision === (this as any)._profileRevision) {
+        wx.showToast({ title: e.message || '加载用户信息失败', icon: 'none' })
+      }
     } finally {
-      this.setData({ loadingUser: false })
+      if (revision === (this as any)._profileRevision) this.setData({ loadingUser: false })
     }
   },
 
   async loadStats() {
+    const revision = (this as any)._profileRevision
     this.setData({ statsLoading: true })
     try {
       const res: any = await http.get('/users/me/stats')
+      if (revision !== (this as any)._profileRevision) return
       const stats = res.stats || res
       const publishedCount = Number(stats.published_count || 0)
       const draftCount = Number(stats.draft_count || 0)
@@ -267,6 +303,7 @@ Page({
         statsLoading: false,
       })
     } catch (e: any) {
+      if (revision !== (this as any)._profileRevision) return
       console.error('加载统计失败', e)
       this.setData({ statsLoading: false })
     }
@@ -274,8 +311,10 @@ Page({
 
   // ============== 加入的学校（D2） ==============
   async loadMemberships() {
+    const revision = (this as any)._profileRevision
     try {
       const list = await listMemberships()
+      if (revision !== (this as any)._profileRevision) return
       const campusState = campusStore.getState()
       this.setData({
         memberships: list.map(normalizeMembership),
@@ -385,11 +424,13 @@ Page({
       hasMore: true,
       ...(clearExisting ? { posts: [] } : {}),
     })
-    await this.loadPosts()
+    await this.loadPosts(true)
   },
 
-  async loadPosts() {
-    if (this.data.loadingPosts || this.data.loadingMorePosts) return
+  async loadPosts(reset = false) {
+    if (!reset && (this.data.loadingPosts || this.data.loadingMorePosts)) return
+    const request = ((this as any)._postsRequest || 0) + 1
+    ;(this as any)._postsRequest = request
     const isFirstPage = this.data.page === 1
     const showInitialLoading = isFirstPage && this.data.posts.length === 0
     this.setData({ loadingPosts: showInitialLoading, loadingMorePosts: !isFirstPage })
@@ -400,6 +441,7 @@ Page({
         url += `&status=${activeStatus}`
       }
       const res: any = await http.get(url)
+      if (request !== (this as any)._postsRequest) return
       const items = (res.items || []) as any[]
       const list = items.map((p: any) => this.normalizePost(p))
       this.setData({
@@ -408,9 +450,11 @@ Page({
         page: page + 1,
       })
     } catch (e: any) {
-      wx.showToast({ title: e.message || '加载帖子失败', icon: 'none' })
+      if (request === (this as any)._postsRequest) {
+        wx.showToast({ title: e.message || '加载帖子失败', icon: 'none' })
+      }
     } finally {
-      this.setData({ loadingPosts: false, loadingMorePosts: false })
+      if (request === (this as any)._postsRequest) this.setData({ loadingPosts: false, loadingMorePosts: false })
     }
   },
 
@@ -434,8 +478,8 @@ Page({
   onStatusTabTap(e: any) {
     const key = e.currentTarget.dataset.key
     if (!key || key === this.data.activeStatus) return
-    this.setData({ activeStatus: key, page: 1, hasMore: true, posts: [] })
-    this.loadPosts()
+    this.setData({ activeStatus: key })
+    void this.refreshPosts(true)
   },
 
   onPostTap(e: any) {
@@ -456,7 +500,7 @@ Page({
       }
       return
     }
-    if (this.data.hasMore && !this.data.loadingPosts && !this.data.loadingMorePosts) {
+    if (this.data.activeSection === 'posts' && this.data.hasMore && !this.data.loadingPosts && !this.data.loadingMorePosts) {
       this.loadPosts()
     }
   },
@@ -466,9 +510,13 @@ Page({
     const key = e.currentTarget.dataset.key
     if (!key || key === this.data.activeSection) return
     this.setData({ activeSection: key })
-    if (key === 'history' && this.data.history.length === 0) {
+    if (key === 'history' && this.data.history.length === 0 && this.data.historyPage === 1) {
       this.refreshHistory()
     }
+  },
+
+  onVerifyShortcut() {
+    this.setData({ activeSection: 'account' })
   },
 
   // ============== 浏览历史 ==============
@@ -483,12 +531,14 @@ Page({
 
   async loadHistory() {
     if (this.data.loadingHistory || this.data.loadingMoreHistory) return
+    const revision = (this as any)._profileRevision
     const isFirstPage = this.data.historyPage === 1
     const showInitialLoading = isFirstPage && this.data.history.length === 0
     this.setData({ loadingHistory: showInitialLoading, loadingMoreHistory: !isFirstPage })
     try {
       const { historyPage, historyPageSize } = this.data
       const res: any = await http.get(`/users/me/view-history?page=${historyPage}&page_size=${historyPageSize}`)
+      if (revision !== (this as any)._profileRevision) return
       const items = (res.items || res.history || res || []) as any[]
       const list = items.map((h: any) => this.normalizeHistory(h))
       this.setData({
@@ -497,9 +547,11 @@ Page({
         historyPage: historyPage + 1,
       })
     } catch (e: any) {
-      wx.showToast({ title: e.message || '加载浏览历史失败', icon: 'none' })
+      if (revision === (this as any)._profileRevision) {
+        wx.showToast({ title: e.message || '加载浏览历史失败', icon: 'none' })
+      }
     } finally {
-      this.setData({ loadingHistory: false, loadingMoreHistory: false })
+      if (revision === (this as any)._profileRevision) this.setData({ loadingHistory: false, loadingMoreHistory: false })
     }
   },
 

@@ -136,6 +136,35 @@
   padding: 22rpx var(--page-gutter);
 }
 
+.ai-prompts {
+  margin-bottom: 22rpx;
+  padding: 12rpx 18rpx;
+  border: 1rpx solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--paper);
+}
+
+.ai-prompt-heading {
+  padding: 6rpx 0;
+  font-size: 26rpx;
+  font-weight: 700;
+}
+
+.ai-prompt {
+  display: flex;
+  align-items: center;
+  gap: 10rpx;
+  min-height: 68rpx;
+  border-top: 1rpx solid var(--ink-divider);
+  font-size: 25rpx;
+  color: var(--ink-2);
+}
+
+.ai-prompt text {
+  flex: 1;
+  min-width: 0;
+}
+
 .section {
   margin-bottom: 40rpx;
 }

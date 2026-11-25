@@ -1,4 +1,11 @@
 <view class="post-card" catchtap="onTap" hover-class="post-card-hover" hover-stay-time="120">
+  <view class="card-title-row">
+    <text class="post-title">{{post.title}}</text>
+    <view wx:if="{{post.category && post.category.name}}" class="category-tag cat-{{categoryClass}}">
+      <text>{{post.category.name}}</text>
+    </view>
+  </view>
+
   <view class="card-header">
     <image class="author-avatar" src="{{authorAvatar}}" mode="aspectFill" lazy-load/>
     <view class="header-info">
@@ -9,13 +16,9 @@
       </view>
       <text class="post-time">{{formattedTime}}</text>
     </view>
-    <view wx:if="{{post.category && post.category.name}}" class="category-tag cat-{{categoryClass}}">
-      <text>{{post.category.name}}</text>
-    </view>
   </view>
 
   <view class="card-body">
-    <text class="post-title">{{post.title}}</text>
     <text class="post-content">{{post.content}}</text>
   </view>
 
@@ -24,7 +27,7 @@
     <text class="recommend-reason-text">{{recommendReason}}</text>
   </view>
 
-  <view wx:if="{{displayImages.length > 0}}" class="card-images">
+  <view wx:if="{{displayImages.length > 0}}" class="card-images image-count-{{displayImages.length}}">
     <image
       wx:for="{{displayImages}}"
       wx:key="*this"

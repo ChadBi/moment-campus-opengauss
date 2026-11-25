@@ -1,316 +1,297 @@
 <view class="publish-page">
-  <view class="campus-page-heading">发布此刻</view>
-
-  <!-- ============== AI 助手（置于发布页顶部） ============== -->
-  <view class="ai-section">
-    <view class="ai-header">
-      <view class="ai-title-wrap">
-        <icon name="sparkles" size="28rpx" color="#174d5e" />
-        <view class="ai-title-copy">
-          <text class="ai-title">AI 辅助发布建议</text>
-          <text class="ai-subtitle">优化标题与正文，检查分类、有效期和遗漏信息</text>
-        </view>
-      </view>
-      <view class="ai-header-actions">
-        <view wx:if="{{showAiSuggestion}}" class="ai-dismiss" bindtap="onCloseAiSuggestion">关闭</view>
-        <view class="ai-btn {{aiLoading ? 'loading' : ''}}" bindtap="onAiSuggest" hover-class="ai-btn-hover" hover-stay-time="120">
-          <view wx:if="{{aiLoading}}" class="ai-spinner"></view>
-          <icon wx:else name="sparkles" size="24rpx" color="#ffffff" />
-          <text>{{aiLoading ? '生成中' : (showAiSuggestion ? '重新生成' : 'AI 建议')}}</text>
-        </view>
-      </view>
-    </view>
-
-    <!-- AI 建议结果 -->
-    <view wx:if="{{showAiSuggestion && aiSuggestion}}" class="ai-result-card">
-      <view class="ai-result-header">
-        <view class="ai-result-title-wrap">
-          <icon name="sparkles" size="24rpx" color="#174d5e" />
-          <text class="ai-result-title">AI 建议结果</text>
-        </view>
-        <view class="ai-close" bindtap="onCloseAiSuggestion" hover-class="ai-close-hover" hover-stay-time="120">
-          <icon name="x" size="32rpx" color="#6a7d81" />
-        </view>
-      </view>
-
-      <!-- 降级提示 -->
-      <view wx:if="{{aiSuggestion.fallback}}" class="ai-fallback-tip">
-        <icon name="alert-circle" size="24rpx" color="#cc5f30" />
-        <text>{{aiSuggestion.fallback_reason || 'AI建议已降级，以下为基本分析'}}</text>
-      </view>
-
-      <!-- 结构化建议 -->
-      <block wx:if="{{aiSuggestion.suggestions}}">
-        <view wx:if="{{aiSuggestion.suggestions.optimized_title || aiSuggestion.suggestions.title}}" class="ai-suggest-item">
-          <text class="ai-item-label">建议标题</text>
-          <text class="ai-item-value">{{aiSuggestion.suggestions.optimized_title || aiSuggestion.suggestions.title}}</text>
-        </view>
-        <view wx:if="{{aiSuggestion.suggestions.optimized_content}}" class="ai-suggest-item ai-suggest-item-multiline">
-          <text class="ai-item-label">优化正文</text>
-          <text class="ai-item-value">{{aiSuggestion.suggestions.optimized_content}}</text>
-        </view>
-        <view wx:if="{{aiSuggestion.suggestions.summary}}" class="ai-suggest-item">
-          <text class="ai-item-label">内容摘要</text>
-          <text class="ai-item-value">{{aiSuggestion.suggestions.summary}}</text>
-        </view>
-        <view wx:if="{{aiSuggestion.suggestions.category}}" class="ai-suggest-item">
-          <text class="ai-item-label">建议分类</text>
-          <text class="ai-item-value">{{aiSuggestion.suggestions.category}}</text>
-        </view>
-        <view wx:if="{{aiSuggestion.suggestions.tags.length > 0}}" class="ai-suggest-item">
-          <text class="ai-item-label">建议标签</text>
-          <view class="ai-tags">
-            <text wx:for="{{aiSuggestion.suggestions.tags}}" wx:key="*this" class="ai-tag">{{item}}</text>
-          </view>
-        </view>
-        <view wx:if="{{aiSuggestion.suggestions.default_validity_days}}" class="ai-suggest-item">
-          <text class="ai-item-label">建议有效期</text>
-          <text class="ai-item-value">{{aiSuggestion.suggestions.default_validity_days}} 天</text>
-        </view>
-      </block>
-
-      <!-- 遗漏信息 -->
-      <view wx:if="{{aiSuggestion.missing_info.length > 0}}" class="ai-block ai-missing">
-        <text class="ai-block-title">补充建议</text>
-        <view wx:for="{{aiSuggestion.missing_info}}" wx:key="*this" class="ai-list-item">
-          <view class="ai-bullet-dot"></view>
-          <text class="ai-list-text">{{item}}</text>
-        </view>
-      </view>
-
-      <!-- 敏感信息提醒 -->
-      <view wx:if="{{aiSuggestion.sensitive_warnings.length > 0}}" class="ai-block ai-warning">
-        <text class="ai-block-title">敏感信息提醒</text>
-        <view wx:for="{{aiSuggestion.sensitive_warnings}}" wx:key="*this" class="ai-list-item">
-          <view class="ai-bullet-dot ai-bullet-dot-danger"></view>
-          <text class="ai-list-text">{{item}}</text>
-        </view>
-      </view>
-
-      <!-- 一键应用 -->
-      <view wx:if="{{aiSuggestion.suggestions}}" class="ai-apply-btn" bindtap="onApplyAiSuggestion" hover-class="ai-apply-btn-hover" hover-stay-time="120">
-        <text>一键应用建议</text>
-      </view>
-    </view>
+  <view class="composer-topbar">
+    <view class="campus-page-heading">发布此刻</view>
+    <view class="campus-chip composer-save {{submitting ? 'composer-busy' : ''}}" bindtap="onSaveDraft" hover-class="campus-pressed" role="button">存为草稿</view>
   </view>
-
-  <!-- ============== 分类选择（对齐 Web: 分类色板圆点 + lake 激活态） ============== -->
-  <view class="section">
-    <view class="section-label">
-      <text class="label-text">分类</text>
-      <text class="required">*</text>
-    </view>
-    <scroll-view class="category-scroll" scroll-x="true" enhanced="true" show-scrollbar="{{false}}">
-      <view wx:if="{{loadingCategories && categories.length === 0}}" class="cat-loading">
-        <skeleton variant="list-item" />
-      </view>
-      <view
-        wx:for="{{categories}}"
-        wx:key="id"
-        class="cat-tag {{selectedCategoryId === item.id ? 'active' : ''}}"
-        data-id="{{item.id}}"
-        bindtap="onCategoryTap"
-        hover-class="cat-tag-hover"
-        hover-stay-time="120">
-        <view class="cat-dot cat-{{item.cls}}"></view>
-        <text class="cat-name">{{item.name}}</text>
-      </view>
-    </scroll-view>
-  </view>
-
-  <!-- ============== 标题 ============== -->
-  <view class="section">
-    <view class="section-label">
-      <text class="label-text">标题</text>
-      <text class="required">*</text>
-    </view>
-    <view class="input-wrap">
-      <input
-        class="title-input"
-        type="text"
-        placeholder="请输入标题（5-100 字符）"
-        placeholder-class="ph"
-        maxlength="{{titleMaxLen}}"
-        value="{{title}}"
-        bindinput="onTitleInput" />
-      <text class="counter">{{title.length}}/{{titleMaxLen}}</text>
-    </view>
-  </view>
-
-  <!-- ============== 正文 ============== -->
-  <view class="section">
-    <view class="section-label">
-      <text class="label-text">正文</text>
-    </view>
-    <view class="input-wrap">
-      <textarea
-        class="content-input"
-        placeholder="请输入内容（10-5000 字符）"
-        placeholder-class="ph"
-        maxlength="{{contentMaxLen}}"
-        value="{{content}}"
-        bindinput="onContentInput"
-        auto-height="true"
-        disable-default-padding="true" />
-      <text class="counter">{{content.length}}/{{contentMaxLen}}</text>
-    </view>
-  </view>
-
-  <!-- ============== 图片（对齐 Web: icon 上传 + icon 删除） ============== -->
-  <view class="section">
-    <view class="section-label">
-      <text class="label-text">图片</text>
-      <text class="label-hint">最多 {{maxImages}} 张，每张不超过 5MB</text>
-    </view>
-    <view class="image-grid">
-      <view
-        wx:for="{{images}}"
-        wx:key="image_url"
-        class="image-item">
-        <image
-          class="preview-img"
-          src="{{item.thumbnail_url || item.image_url}}"
-          mode="aspectFill"
-          data-url="{{item.image_url}}"
-          bindtap="onPreviewImage" />
-        <view
-          class="remove-btn"
-          data-index="{{index}}"
-          catchtap="onRemoveImage">
-          <icon name="x" size="28rpx" color="#ffffff" />
-        </view>
-      </view>
-      <view
-        wx:if="{{images.length < maxImages}}"
-        class="upload-btn {{uploadingImage ? 'uploading' : ''}}"
-        bindtap="onChooseImage"
-        hover-class="upload-btn-hover"
-        hover-stay-time="120">
-        <view wx:if="{{uploadingImage}}" class="upload-spinner"></view>
-        <block wx:else>
-          <icon name="upload" size="40rpx" color="#6a7d81" />
-          <text class="upload-text">上传</text>
-        </block>
-      </view>
-    </view>
-  </view>
-
-  <!-- 联系方式与失物类型（对齐 Web） -->
-  <view class="section">
-    <view class="section-label">
-      <text class="label-text">联系方式</text>
-      <text class="label-hint">可选</text>
-    </view>
-    <view class="input-wrap">
-      <input
-        class="title-input"
-        type="text"
-        placeholder="如微信/QQ/电话（可选）"
-        placeholder-class="ph"
-        maxlength="255"
-        value="{{contactInfo}}"
-        bindinput="onContactInput" />
-    </view>
-  </view>
-
-  <view wx:if="{{lostTypeVisible}}" class="section">
-    <view class="section-label">
-      <text class="label-text">失物类型</text>
-      <text class="required">*</text>
-    </view>
-    <picker mode="selector" range="{{lostTypeOptions}}" value="{{lostTypeIndex}}" bindchange="onLostTypeChange">
-      <view class="picker-value">
-        <text>{{lostTypeOptions[lostTypeIndex]}}</text>
-        <icon name="chevron-down" size="24rpx" color="#6a7d81" />
-      </view>
-    </picker>
-  </view>
-
-  <!-- ============== 位置（对齐 Web: icon map-pin + icon 更换/移除） ============== -->
-  <view class="section">
-    <view class="section-label">
-      <text class="label-text">位置</text>
-      <text class="label-hint">可选</text>
-    </view>
-    <view class="location-card">
-      <block wx:if="{{hasLocation}}">
-        <view class="location-info">
-          <icon name="map-pin" size="32rpx" color="#174d5e" />
-          <text class="location-name text-ellipsis">{{locationName}}</text>
-        </view>
-        <view class="location-actions">
-          <view class="loc-action" bindtap="onChooseLocation" hover-class="loc-action-hover" hover-stay-time="120">
-            <icon name="map-pin" size="24rpx" color="#174d5e" />
-            <text>更换</text>
-          </view>
-          <view class="loc-action danger" bindtap="onClearLocation" hover-class="loc-action-hover" hover-stay-time="120">
-            <icon name="trash2" size="24rpx" color="#cd5852" />
-            <text>移除</text>
-          </view>
-        </view>
-      </block>
-      <block wx:else>
-        <view class="location-empty" bindtap="onChooseLocation" hover-class="location-empty-hover" hover-stay-time="120">
-          <icon name="map-pin" size="32rpx" color="#6a7d81" />
-          <text class="location-placeholder">选择位置（可选）</text>
-        </view>
-      </block>
-    </view>
-  </view>
-
-  <view class="anonymous-row">
-    <checkbox
-      value="anonymous"
-      checked="{{isAnonymous}}"
-      disabled="{{!allowAnonymous}}"
-      bindchange="onAnonymousChange" />
-    <text class="anonymous-label {{!allowAnonymous ? 'disabled' : ''}}">匿名发布</text>
-    <text wx:if="{{!allowAnonymous}}" class="anonymous-hint">当前学校已关闭匿名发布</text>
-  </view>
-
-  <!-- ============== 有效期（对齐 Web: icon chevron-down 下拉箭头） ============== -->
-  <view class="section">
-    <view class="section-label">
-      <text class="label-text">有效期</text>
-    </view>
-    <view class="expiry-wrap">
-      <picker
-        class="expiry-picker"
-        mode="selector"
-        range="{{expiryOptions}}"
-        value="{{expiryIndex}}"
-        bindchange="onExpiryChange">
-        <view class="picker-value">
-          <text>{{expiryOptions[expiryIndex]}}</text>
-          <icon name="chevron-down" size="24rpx" color="#6a7d81" />
-        </view>
-      </picker>
-      <view wx:if="{{isCustomExpiry}}" class="custom-days-wrap">
-        <input
-          class="custom-days-input"
-          type="number"
-          placeholder="天数"
-          placeholder-class="ph"
-          value="{{customDays}}"
-          bindinput="onCustomDaysInput" />
-        <text class="custom-days-suffix">天</text>
-      </view>
-    </view>
-  </view>
-
-  <!-- 草稿提示 -->
   <view wx:if="{{draftRestored}}" class="draft-tip" bindtap="onClearDraft">
     <text class="draft-tip-text">已恢复草稿，点击此处清空</text>
   </view>
-
-  <!-- 内容末端间距 -->
-  <view class="bottom-placeholder"></view>
-
-  <!-- ============== 页面内容末端操作栏 ============== -->
-  <view class="action-bar">
-    <view class="action-btn btn-secondary" bindtap="onSaveDraft" hover-class="action-btn-hover" hover-stay-time="120">
-      <text>{{submitting ? '保存中...' : '存为草稿'}}</text>
+  <view class="composer-group">
+    <text class="composer-group-title">帖子内容</text>
+    <view class="section">
+      <view class="section-label">
+        <text class="label-text">标题</text>
+        <text class="required">*</text>
+      </view>
+      <view class="input-wrap">
+        <input
+          class="title-input"
+          type="text"
+          placeholder="请输入标题（5-100 字符）"
+          placeholder-class="ph"
+          maxlength="{{titleMaxLen}}"
+          value="{{title}}"
+          bindinput="onTitleInput" />
+        <text class="counter">{{title.length}}/{{titleMaxLen}}</text>
+      </view>
     </view>
+    <view class="section">
+      <view class="section-label">
+        <text class="label-text">正文</text>
+      </view>
+      <view class="input-wrap">
+        <textarea
+          class="content-input"
+          placeholder="请输入内容（10-5000 字符）"
+          placeholder-class="ph"
+          maxlength="{{contentMaxLen}}"
+          value="{{content}}"
+          bindinput="onContentInput"
+          auto-height="true"
+          disable-default-padding="true" />
+        <text class="counter">{{content.length}}/{{contentMaxLen}}</text>
+      </view>
+    </view>
+    <view class="ai-section">
+      <view class="ai-header">
+        <view class="ai-title-wrap">
+          <icon name="sparkles" size="28rpx" color="#174d5e" />
+          <view class="ai-title-copy">
+            <text class="ai-title">AI 写作建议</text>
+            <text class="ai-subtitle">检查标题、正文和遗漏信息</text>
+          </view>
+        </view>
+        <view class="ai-header-actions">
+          <view class="ai-btn {{aiLoading ? 'loading' : ''}}" bindtap="onAiSuggest" hover-class="ai-btn-hover" hover-stay-time="120">
+            <view wx:if="{{aiLoading}}" class="ai-spinner"></view>
+            <icon wx:else name="sparkles" size="24rpx" color="#ffffff" />
+            <text>{{aiLoading ? '生成中' : (showAiSuggestion ? '重新生成' : 'AI 建议')}}</text>
+          </view>
+        </view>
+      </view>
+
+      <!-- AI 建议结果 -->
+      <view wx:if="{{showAiSuggestion && aiSuggestion}}" class="ai-result-card">
+        <view class="ai-result-header">
+          <view class="ai-result-title-wrap">
+            <icon name="sparkles" size="24rpx" color="#174d5e" />
+            <text class="ai-result-title">AI 建议结果</text>
+          </view>
+          <view class="ai-close" bindtap="onCloseAiSuggestion" hover-class="ai-close-hover" hover-stay-time="120">
+            <icon name="x" size="32rpx" color="#6a7d81" />
+          </view>
+        </view>
+
+        <!-- 降级提示 -->
+        <view wx:if="{{aiSuggestion.fallback}}" class="ai-fallback-tip">
+          <icon name="alert-circle" size="24rpx" color="#cc5f30" />
+          <text>{{aiSuggestion.fallback_reason || 'AI建议已降级，以下为基本分析'}}</text>
+        </view>
+
+        <!-- 结构化建议 -->
+        <block wx:if="{{aiSuggestion.suggestions}}">
+          <view wx:if="{{aiSuggestion.suggestions.optimized_title || aiSuggestion.suggestions.title}}" class="ai-suggest-item">
+            <text class="ai-item-label">建议标题</text>
+            <text class="ai-item-value">{{aiSuggestion.suggestions.optimized_title || aiSuggestion.suggestions.title}}</text>
+          </view>
+          <view wx:if="{{aiSuggestion.suggestions.optimized_content}}" class="ai-suggest-item ai-suggest-item-multiline">
+            <text class="ai-item-label">优化正文</text>
+            <text class="ai-item-value">{{aiSuggestion.suggestions.optimized_content}}</text>
+          </view>
+          <view wx:if="{{aiSuggestion.suggestions.summary}}" class="ai-suggest-item">
+            <text class="ai-item-label">内容摘要</text>
+            <text class="ai-item-value">{{aiSuggestion.suggestions.summary}}</text>
+          </view>
+          <view wx:if="{{aiSuggestion.suggestions.category}}" class="ai-suggest-item">
+            <text class="ai-item-label">建议分类</text>
+            <text class="ai-item-value">{{aiSuggestion.suggestions.category}}</text>
+          </view>
+          <view wx:if="{{aiSuggestion.suggestions.tags.length > 0}}" class="ai-suggest-item">
+            <text class="ai-item-label">建议标签</text>
+            <view class="ai-tags">
+              <text wx:for="{{aiSuggestion.suggestions.tags}}" wx:key="*this" class="ai-tag">{{item}}</text>
+            </view>
+          </view>
+          <view wx:if="{{aiSuggestion.suggestions.default_validity_days}}" class="ai-suggest-item">
+            <text class="ai-item-label">建议有效期</text>
+            <text class="ai-item-value">{{aiSuggestion.suggestions.default_validity_days}} 天</text>
+          </view>
+        </block>
+
+        <!-- 遗漏信息 -->
+        <view wx:if="{{aiSuggestion.missing_info.length > 0}}" class="ai-block ai-missing">
+          <text class="ai-block-title">补充建议</text>
+          <view wx:for="{{aiSuggestion.missing_info}}" wx:key="*this" class="ai-list-item">
+            <view class="ai-bullet-dot"></view>
+            <text class="ai-list-text">{{item}}</text>
+          </view>
+        </view>
+
+        <!-- 敏感信息提醒 -->
+        <view wx:if="{{aiSuggestion.sensitive_warnings.length > 0}}" class="ai-block ai-warning">
+          <text class="ai-block-title">敏感信息提醒</text>
+          <view wx:for="{{aiSuggestion.sensitive_warnings}}" wx:key="*this" class="ai-list-item">
+            <view class="ai-bullet-dot ai-bullet-dot-danger"></view>
+            <text class="ai-list-text">{{item}}</text>
+          </view>
+        </view>
+
+        <!-- 一键应用 -->
+        <view wx:if="{{aiSuggestion.suggestions}}" class="ai-apply-btn" bindtap="onApplyAiSuggestion" hover-class="ai-apply-btn-hover" hover-stay-time="120">
+          <text>一键应用建议</text>
+        </view>
+      </view>
+    </view>
+  </view>
+  <view class="composer-group">
+    <text class="composer-group-title">帖子资料</text>
+    <view class="section">
+      <view class="section-label">
+        <text class="label-text">分类</text>
+        <text class="required">*</text>
+      </view>
+      <scroll-view class="category-scroll" scroll-x="true" enhanced="true" show-scrollbar="{{false}}">
+        <view wx:if="{{loadingCategories && categories.length === 0}}" class="cat-loading">
+          <skeleton variant="list-item" />
+        </view>
+        <view
+          wx:for="{{categories}}"
+          wx:key="id"
+          class="cat-tag {{selectedCategoryId === item.id ? 'active' : ''}}"
+          data-id="{{item.id}}"
+          bindtap="onCategoryTap"
+          hover-class="cat-tag-hover"
+          hover-stay-time="120">
+          <view class="cat-dot cat-{{item.cls}}"></view>
+          <text class="cat-name">{{item.name}}</text>
+        </view>
+      </scroll-view>
+    </view>
+    <view wx:if="{{lostTypeVisible}}" class="section">
+      <view class="section-label">
+        <text class="label-text">失物类型</text>
+        <text class="required">*</text>
+      </view>
+      <picker mode="selector" range="{{lostTypeOptions}}" value="{{lostTypeIndex}}" bindchange="onLostTypeChange">
+        <view class="picker-value">
+          <text>{{lostTypeOptions[lostTypeIndex]}}</text>
+          <icon name="chevron-down" size="24rpx" color="#6a7d81" />
+        </view>
+      </picker>
+    </view>
+    <view class="section">
+      <view class="section-label">
+        <text class="label-text">图片</text>
+        <text class="label-hint">最多 {{maxImages}} 张，每张不超过 5MB</text>
+      </view>
+      <view class="image-grid">
+        <view
+          wx:for="{{images}}"
+          wx:key="image_url"
+          class="image-item">
+          <image
+            class="preview-img"
+            src="{{item.thumbnail_url || item.image_url}}"
+            mode="aspectFill"
+            data-url="{{item.image_url}}"
+            bindtap="onPreviewImage" />
+          <view
+            class="remove-btn"
+            data-index="{{index}}"
+            catchtap="onRemoveImage">
+            <icon name="x" size="28rpx" color="#ffffff" />
+          </view>
+        </view>
+        <view
+          wx:if="{{images.length < maxImages}}"
+          class="upload-btn {{uploadingImage ? 'uploading' : ''}}"
+          bindtap="onChooseImage"
+          hover-class="upload-btn-hover"
+          hover-stay-time="120">
+          <view wx:if="{{uploadingImage}}" class="upload-spinner"></view>
+          <block wx:else>
+            <icon name="upload" size="40rpx" color="#6a7d81" />
+            <text class="upload-text">上传</text>
+          </block>
+        </view>
+      </view>
+    </view>
+    <view class="section">
+      <view class="section-label">
+        <text class="label-text">位置</text>
+        <text class="label-hint">可选</text>
+      </view>
+      <view class="location-card">
+        <block wx:if="{{hasLocation}}">
+          <view class="location-info">
+            <icon name="map-pin" size="32rpx" color="#174d5e" />
+            <text class="location-name text-ellipsis">{{locationName}}</text>
+          </view>
+          <view class="location-actions">
+            <view class="loc-action" bindtap="onChooseLocation" hover-class="loc-action-hover" hover-stay-time="120">
+              <icon name="map-pin" size="24rpx" color="#174d5e" />
+              <text>更换</text>
+            </view>
+            <view class="loc-action danger" bindtap="onClearLocation" hover-class="loc-action-hover" hover-stay-time="120">
+              <icon name="trash2" size="24rpx" color="#cd5852" />
+              <text>移除</text>
+            </view>
+          </view>
+        </block>
+        <block wx:else>
+          <view class="location-empty" bindtap="onChooseLocation" hover-class="location-empty-hover" hover-stay-time="120">
+            <icon name="map-pin" size="32rpx" color="#6a7d81" />
+            <text class="location-placeholder">选择位置（可选）</text>
+          </view>
+        </block>
+      </view>
+    </view>
+    <view class="section">
+      <view class="section-label">
+        <text class="label-text">联系方式</text>
+        <text class="label-hint">可选</text>
+      </view>
+      <view class="input-wrap">
+        <input
+          class="title-input"
+          type="text"
+          placeholder="如微信/QQ/电话（可选）"
+          placeholder-class="ph"
+          maxlength="255"
+          value="{{contactInfo}}"
+          bindinput="onContactInput" />
+      </view>
+    </view>
+  </view>
+  <view class="composer-group">
+    <text class="composer-group-title">发布设置</text>
+    <view class="section">
+      <view class="section-label">
+        <text class="label-text">有效期</text>
+      </view>
+      <view class="expiry-wrap">
+        <picker
+          class="expiry-picker"
+          mode="selector"
+          range="{{expiryOptions}}"
+          value="{{expiryIndex}}"
+          bindchange="onExpiryChange">
+          <view class="picker-value">
+            <text>{{expiryOptions[expiryIndex]}}</text>
+            <icon name="chevron-down" size="24rpx" color="#6a7d81" />
+          </view>
+        </picker>
+        <view wx:if="{{isCustomExpiry}}" class="custom-days-wrap">
+          <input
+            class="custom-days-input"
+            type="number"
+            placeholder="天数"
+            placeholder-class="ph"
+            value="{{customDays}}"
+            bindinput="onCustomDaysInput" />
+          <text class="custom-days-suffix">天</text>
+        </view>
+      </view>
+    </view>
+    <view class="anonymous-row">
+      <view class="anonymous-copy">
+        <text class="label-text">匿名发布</text>
+        <text wx:if="{{!allowAnonymous}}" class="anonymous-hint">当前学校已关闭匿名发布</text>
+      </view>
+      <switch checked="{{isAnonymous}}" disabled="{{!allowAnonymous}}" color="#174d5e" bindchange="onAnonymousChange" aria-label="匿名发布" />
+    </view>
+  </view>
+  <view class="action-bar">
     <view
       class="action-btn btn-primary {{submitting ? 'disabled' : ''}}"
       bindtap="onSubmit"

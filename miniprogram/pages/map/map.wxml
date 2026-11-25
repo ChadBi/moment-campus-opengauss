@@ -1,5 +1,6 @@
 <view class="map-page">
   <map
+    wx:if="{{!mapFailed}}"
     class="map"
     latitude="{{latitude}}"
     longitude="{{longitude}}"
@@ -9,12 +10,22 @@
     enable-scroll
     bindmarkertap="onMarkerTap"
     bindcallouttap="onMarkerTap"
-  ></map>
+    binderror="onMapError"
+  >
+    <cover-view slot="callout">
+      <cover-view wx:if="{{customLabels}}" wx:for="{{markers}}" wx:key="id"
+        marker-id="{{item.id}}" data-id="{{item.id}}" catchtap="onMarkerTap"
+        class="map-marker-label {{item.selected ? 'map-marker-selected' : ''}}">
+        <cover-image class="map-marker-icon" src="{{item.labelIcon}}" />
+        <cover-view class="map-marker-name">{{item.title}}</cover-view>
+      </cover-view>
+    </cover-view>
+  </map>
 
   <view class="map-header">
     <view class="school-info" bindtap="goToSchoolSelect" hover-class="campus-pressed" role="button" aria-label="切换学校">
       <view class="school-name-row">
-        <view class="school-dot"></view>
+        <icon name="school" size="28rpx" color="#174d5e" />
         <text class="school-name">{{schoolName}}</text>
         <icon name="chevron-down" size="24rpx" color="#3d5458" />
       </view>
@@ -25,14 +36,15 @@
     </view>
   </view>
 
-  <view class="map-toolbar">
+  <view wx:if="{{!mapFailed}}" class="map-toolbar">
     <view class="map-filters" aria-label="地点分类">
       <view wx:for="{{categoryFilters}}" wx:key="key" class="campus-chip map-chip {{activeCategory === item.key ? 'campus-chip-active' : ''}}" data-category="{{item.key}}" bindtap="onCategoryTap" hover-class="campus-pressed" role="button" aria-pressed="{{activeCategory === item.key}}">
         <icon name="{{item.icon}}" size="26rpx" color="{{activeCategory === item.key ? '#ffffff' : '#3d5458'}}" />
         <text>{{item.label}}</text>
       </view>
     </view>
-    <view class="zoom-control">
+  </view>
+  <view wx:if="{{!selectedLocation && !mapFailed}}" class="zoom-control" aria-label="地图缩放">
       <view class="zoom-button" bindtap="onZoomIn" hover-class="zoom-button-hover" hover-stay-time="120">
         <text>＋</text>
       </view>
@@ -40,10 +52,16 @@
       <view class="zoom-button" bindtap="onZoomOut" hover-class="zoom-button-hover" hover-stay-time="120">
         <text>－</text>
       </view>
-    </view>
   </view>
 
-  <view wx:if="{{locationsError}}" class="map-error">
+  <view wx:if="{{mapFailed}}" class="map-fallback">
+    <view class="map-fallback-title">地图暂时无法显示</view>
+    <view class="map-fallback-actions">
+      <view class="campus-chip" bindtap="retryMap" role="button">重试地图</view>
+      <view class="campus-chip campus-chip-active" bindtap="goToLocationsPage" role="button">查看地点</view>
+    </view>
+  </view>
+  <view wx:elif="{{locationsError}}" class="map-error">
     <icon name="alert-circle" size="26rpx" color="#cc5f30" />
     <text bindtap="retryLocations" role="button">加载失败 · 重试</text>
     <text class="map-error-link" bindtap="goToLocationsPage" role="button">查看地点</text>

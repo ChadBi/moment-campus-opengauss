@@ -68,6 +68,7 @@ Page({
     detailLoading: false,
     detailError: '',
     detailNotice: '',
+    summarySourcesOpen: false,
     createVisible: false,
     createSubmitting: false,
     createName: '',
@@ -394,6 +395,7 @@ Page({
       detailLoading: true,
       detailError: '',
       detailNotice: '',
+      summarySourcesOpen: false,
       detail: null,
       myReview: null,
       proposalVisible: false,
@@ -403,6 +405,10 @@ Page({
       factReason: '',
     })
     await this.reloadDetail(id, true)
+  },
+
+  toggleSummarySources() {
+    this.setData({ summarySourcesOpen: !this.data.summarySourcesOpen })
   },
 
   async reloadDetail(id: number, keepLoading = false) {

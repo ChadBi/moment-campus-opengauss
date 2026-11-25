@@ -1,146 +1,86 @@
-<view class="home-page page-fade-in">
+<view class="home-page">
   <view class="top-bar">
     <view class="campus-chip school-info" bindtap="goToSchoolSelect" hover-class="campus-pressed" role="button" aria-label="切换学校">
-      <icon name="school" size="27rpx" color="#174d5e" />
+      <icon name="school" size="28rpx" color="#174d5e" />
       <text class="school-name">{{schoolName}}</text>
-      <icon name="chevron-down" size="24rpx" color="#3d5458" />
+      <icon name="chevron-down" size="23rpx" color="#3d5458" />
     </view>
     <view class="campus-chip publish-entry" bindtap="goToPublish" hover-class="campus-pressed" role="button">
-      <icon name="plus" size="28rpx" color="#ffffff" /><text>发布此刻</text>
+      <icon name="plus" size="28rpx" color="#ffffff" />
+      <text>发布此刻</text>
     </view>
   </view>
 
-  <view wx:if="{{hotLoading || hotPosts.length > 0 || hotError}}" class="hot-section">
-    <view class="hot-heading" bindtap="goToHotRanking" hover-class="hot-heading-hover" hover-stay-time="120">
-      <view class="hot-heading-title">
-        <view class="hot-flame"><text>火</text></view>
-        <view>
-          <text class="hot-title">校园热榜</text>
-          <text class="hot-subtitle">近 7 天浏览量 Top10</text>
-        </view>
-      </view>
-      <view class="hot-more" catchtap="goToHotRanking"><text>查看榜单</text><icon name="chevron-right" size="26rpx" color="#b65335" /></view>
-    </view>
-
-    <view wx:if="{{hotLoading}}" class="hot-loading"><view class="hot-loading-bar"></view><view class="hot-loading-bar short"></view></view>
-    <view wx:elif="{{hotError}}" class="hot-error" bindtap="retryHotPosts">
-      <icon name="refresh-cw" size="24rpx" color="#b65335" />
-      <text>热榜暂时走丢了，点击重试</text>
-    </view>
-    <scroll-view wx:elif="{{hotPosts.length > 0}}" class="hot-scroll" scroll-x="true" enhanced="true" show-scrollbar="{{false}}">
-      <view wx:for="{{hotPosts}}" wx:key="id" class="hot-item" data-id="{{item.id}}" bindtap="onHotPostTap" hover-class="hot-item-hover" hover-stay-time="120">
-        <view class="hot-rank {{index < 3 ? 'hot-rank-top' : ''}}"><text>{{index + 1}}</text></view>
-        <view class="hot-item-body">
-          <text class="hot-item-title">{{item.title}}</text>
-          <view class="hot-item-meta">
-            <text wx:if="{{item.category && item.category.name}}" class="hot-item-category">{{item.category.name}}</text>
-            <text>{{item.view_count}} 浏览</text>
-            <text>{{item.comment_count}} 评论</text>
-          </view>
-        </view>
-      </view>
-    </scroll-view>
-    <view wx:elif="{{!hotLoading && !hotError}}" class="hot-empty">近 7 天还没有形成热榜</view>
+  <view class="home-sections" aria-label="帖子内容">
+    <view class="home-section {{section === 'feed' ? 'home-section-active' : ''}}" data-section="feed" bindtap="onSectionTap" role="button" aria-pressed="{{section === 'feed'}}">校园动态</view>
+    <view class="home-section {{section === 'hot' ? 'home-section-active' : ''}}" data-section="hot" bindtap="onSectionTap" role="button" aria-pressed="{{section === 'hot'}}">热榜</view>
+    <view class="home-section {{section === 'recommended' ? 'home-section-active' : ''}}" data-section="recommended" bindtap="onSectionTap" role="button" aria-pressed="{{section === 'recommended'}}">推荐</view>
   </view>
 
-  <view wx:if="{{recommendationLoading || recommendations.length > 0 || recommendationError}}" class="recommendation-section">
-    <view class="section-heading">
-      <view class="section-heading-title">
-        <icon name="sparkles" size="28rpx" color="#174d5e" />
-        <text>为你推荐</text>
-      </view>
-      <text wx:if="{{recommendationMode && recommendationMode.personalized}}" class="personalized-badge">个性化</text>
-    </view>
-    <text wx:if="{{recommendationMode && recommendationMode.reason_code === 'cold_start_guest'}}" class="section-hint">登录后开启个性化推荐</text>
-    <text wx:elif="{{recommendationMode && recommendationMode.reason_code === 'cold_start_no_history'}}" class="section-hint">多浏览帖子，推荐会越来越贴近你的兴趣</text>
-    <view wx:if="{{recommendationLoading}}" class="recommendation-loading">
-      <skeleton variant="post-card" />
-    </view>
-    <view wx:elif="{{recommendationError}}" class="recommendation-error" bindtap="retryRecommendations">
-      <icon name="alert-circle" size="28rpx" color="#cc5f30" />
-      <text>推荐暂时走丢了，点击重试</text>
-    </view>
-    <view wx:elif="{{featuredRecommendation}}" class="recommendation-featured" bindtap="onRecommendationTap" data-id="{{featuredRecommendation.id}}" hover-class="recommendation-featured-hover" hover-stay-time="120">
-      <view class="recommendation-featured-top">
-        <view class="recommendation-featured-tag">
-          <icon name="sparkles" size="22rpx" color="#174d5e" />
-          <text>精选一条</text>
+  <block wx:if="{{section === 'feed'}}">
+    <view class="feed-toolbar">
+      <scroll-view class="category-tabs" scroll-x enhanced show-scrollbar="{{false}}" aria-label="帖子分类">
+        <view class="category-items">
+          <view wx:for="{{categories}}" wx:key="id" class="category-chip {{activeCategoryId === item.id ? 'category-chip-active' : ''}}" data-id="{{item.id}}" bindtap="onCategoryTap" role="button" aria-pressed="{{activeCategoryId === item.id}}">{{item.name}}</view>
         </view>
-        <text wx:if="{{featuredRecommendation.category && featuredRecommendation.category.name}}" class="recommendation-featured-category">{{featuredRecommendation.category.name}}</text>
-      </view>
-      <text class="recommendation-featured-title">{{featuredRecommendation.title}}</text>
-      <text class="recommendation-featured-content">{{featuredRecommendation.content}}</text>
-      <view class="recommendation-featured-meta">
-        <text wx:if="{{featuredRecommendation.location_name}}">{{featuredRecommendation.location_name}}</text>
-        <text wx:if="{{featuredRecommendation.recommend_reason}}" class="recommendation-featured-reason">{{featuredRecommendation.recommend_reason}}</text>
-      </view>
-    </view>
-  </view>
-
-  <view class="feed-section">
-    <view class="feed-heading">
-      <view>
-        <text class="feed-title">校园动态</text>
-        <text wx:if="{{totalPosts > 0}}" class="feed-summary">{{formattedTotal}} 条帖子</text>
-      </view>
-      <view class="feed-sort" aria-label="帖子排序">
-        <view class="campus-chip {{sort === 'latest' ? 'campus-chip-active' : ''}}" data-sort="latest" bindtap="onSortTap" role="button" aria-pressed="{{sort === 'latest'}}">最新</view>
-        <view class="campus-chip {{sort === 'hottest' ? 'campus-chip-active' : ''}}" data-sort="hottest" bindtap="onSortTap" role="button" aria-pressed="{{sort === 'hottest'}}">热度</view>
+      </scroll-view>
+      <view class="feed-sort-row">
+        <text class="feed-count">{{totalPosts ? formattedTotal + ' 条帖子' : ''}}</text>
+        <view class="feed-sort" aria-label="排序">
+          <view class="sort-option {{sort === 'latest' ? 'sort-option-active' : ''}}" data-sort="latest" bindtap="onSortTap" role="button" aria-pressed="{{sort === 'latest'}}">最新</view>
+          <view class="sort-option {{sort === 'hottest' ? 'sort-option-active' : ''}}" data-sort="hottest" bindtap="onSortTap" role="button" aria-pressed="{{sort === 'hottest'}}">热度</view>
+        </view>
       </view>
     </view>
-
-    <scroll-view class="category-tabs" scroll-x="true" enhanced="true" show-scrollbar="{{false}}">
-      <view
-        wx:for="{{categories}}"
-        wx:key="id"
-        class="cat-tab {{activeCategoryId === item.id ? 'active' : ''}}"
-        data-id="{{item.id}}"
-        bindtap="onCategoryTap">
-        <text>{{item.name}}</text>
-      </view>
-    </scroll-view>
-
     <view class="post-list">
-      <block wx:if="{{loading}}">
-        <skeleton variant="post-card" />
+      <block wx:if="{{loading && !posts.length}}">
         <skeleton variant="post-card" />
         <skeleton variant="post-card" />
       </block>
-
-      <empty-state
-        wx:if="{{feedError && posts.length === 0 && !loading}}"
-        icon="alert-circle"
-        title="帖子加载失败"
-        hint="{{feedError}}"
-        action-text="重试"
-        bind:action="retryFeed" />
-
-      <empty-state
-        wx:elif="{{posts.length === 0 && !loading}}"
-        icon="file-text"
-        title="暂无内容"
-        hint="来发布第一条校园经验吧"
-        action-text="去发布"
-        bind:action="goToPublish" />
-
-      <post-card
-        wx:for="{{posts}}"
-        wx:key="id"
-        post="{{item}}"
-        bind:posttap="onPostTap" />
+      <empty-state wx:elif="{{feedError && !posts.length}}" icon="alert-circle" title="帖子加载失败" hint="{{feedError}}" action-text="重试" bind:action="retryFeed" />
+      <empty-state wx:elif="{{!posts.length}}" icon="file-text" title="当前分类暂无帖子" />
+      <post-card wx:for="{{posts}}" wx:key="id" post="{{item}}" bind:posttap="onPostTap" />
+      <view wx:if="{{feedError && posts.length}}" class="list-footer list-retry" bindtap="retryFeed" role="button">加载失败，点击重试</view>
+      <view wx:elif="{{loadingMore}}" class="list-footer">加载中…</view>
+      <view wx:elif="{{!hasMore && posts.length}}" class="list-footer">已显示全部帖子</view>
     </view>
-  </view>
-  <view wx:if="{{feedError && posts.length > 0}}" class="feed-retry" bindtap="retryFeed" role="button">加载失败，点击重试</view>
+  </block>
 
-  <view wx:if="{{loadingMore}}" class="loading-more">
-    <view class="loading-dot"></view>
-    <view class="loading-dot"></view>
-    <view class="loading-dot"></view>
-    <text>加载更多</text>
+  <view wx:elif="{{section === 'hot'}}" class="post-list">
+    <view class="panel-heading">
+      <text>近 7 天 · 按浏览量排序</text>
+      <view class="panel-link" bindtap="goToHotRanking" role="button">完整榜单 <icon name="chevron-right" size="23rpx" color="#174d5e" /></view>
+    </view>
+    <block wx:if="{{hotLoading && !hotPosts.length}}">
+      <skeleton variant="list-item" />
+      <skeleton variant="list-item" />
+    </block>
+    <empty-state wx:elif="{{hotError && !hotPosts.length}}" icon="alert-circle" title="热榜加载失败" action-text="重试" bind:action="retryHotPosts" />
+    <empty-state wx:elif="{{!hotPosts.length}}" icon="file-text" title="近 7 天暂无热榜" />
+    <view wx:else class="rank-list">
+      <view wx:for="{{hotPosts}}" wx:key="id" class="rank-row" data-id="{{item.id}}" bindtap="onHotPostTap" hover-class="campus-pressed" role="button">
+        <text class="rank-index {{index < 3 ? 'rank-index-top' : ''}}">{{index + 1}}</text>
+        <view class="rank-post">
+          <text class="rank-title">{{item.title}}</text>
+          <text class="rank-meta">{{item.view_count}} 浏览 · {{item.comment_count}} 评论</text>
+        </view>
+        <icon name="chevron-right" size="26rpx" color="#6a7d81" />
+      </view>
+    </view>
+    <view wx:if="{{hotError && hotPosts.length}}" class="list-footer list-retry" bindtap="retryHotPosts" role="button">刷新失败，点击重试</view>
   </view>
-  <view wx:if="{{!hasMore && posts.length > 0 && !loadingMore}}" class="no-more">
-    <view class="no-more-line"></view>
-    <text>没有更多了</text>
-    <view class="no-more-line"></view>
+
+  <view wx:else class="post-list">
+    <view wx:if="{{recommendations.length}}" class="panel-heading">
+      <text>{{recommendationMode && recommendationMode.personalized ? '根据你的浏览兴趣推荐' : '本校推荐'}}</text>
+    </view>
+    <block wx:if="{{recommendationLoading && !recommendations.length}}">
+      <skeleton variant="post-card" />
+      <skeleton variant="post-card" />
+    </block>
+    <empty-state wx:elif="{{recommendationError && !recommendations.length}}" icon="alert-circle" title="推荐加载失败" action-text="重试" bind:action="retryRecommendations" />
+    <empty-state wx:elif="{{!recommendations.length}}" icon="sparkles" title="暂无推荐帖子" />
+    <post-card wx:for="{{recommendations}}" wx:key="id" post="{{item}}" bind:posttap="onPostTap" />
+    <view wx:if="{{recommendationError && recommendations.length}}" class="list-footer list-retry" bindtap="retryRecommendations" role="button">刷新失败，点击重试</view>
   </view>
 </view>

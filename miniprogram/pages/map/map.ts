@@ -12,8 +12,12 @@ import { DEFAULT_SCHOOL_VIEW } from '../../config/default-school'
 interface WxMarker extends MapMarker {
   width: number
   height: number
+  labelIcon: string
+  selected: boolean
+  zIndex: number
   anchor?: { x: number; y: number }
-  callout: {
+  customCallout?: { display: 'ALWAYS'; anchorY: number }
+  callout?: {
     content: string
     color: string
     fontSize: number
@@ -26,25 +30,41 @@ interface WxMarker extends MapMarker {
 
 const { lat: DEFAULT_LAT, lng: DEFAULT_LNG, zoom: DEFAULT_ZOOM } = DEFAULT_SCHOOL_VIEW
 const SELECTED_MARKER = '/assets/map-marker-selected.svg'
+const TRANSPARENT_MARKER = '/assets/map-categories/anchor.png'
+
+function supportsMapLabels(): boolean {
+  const platform = wx as typeof wx & { getAppBaseInfo?: () => { SDKVersion: string } }
+  const version = (platform.getAppBaseInfo?.() ?? wx.getSystemInfoSync()).SDKVersion || ''
+  const [major, minor] = version.split('.').map(Number)
+  return major >= 3 || (major === 2 && minor >= 12)
+}
 
 function formatStars(score: number): string {
   const full = Math.max(0, Math.min(5, Math.round(score || 0)))
   return '★'.repeat(full) + '☆'.repeat(5 - full)
 }
 
-function buildMarker(location: LocationItem, selected = false): WxMarker {
-  return {
+function buildMarker(location: LocationItem, selected: boolean, customLabels: boolean): WxMarker {
+  const assetBase = `/assets/map-categories/${location.location_category}`
+  const marker: WxMarker = {
     id: location.id,
     location_id: location.id,
     latitude: location.latitude,
     longitude: location.longitude,
     title: location.name,
-    width: selected ? 34 : 26,
-    height: selected ? 38 : 29,
-    iconPath: `/assets/map-categories/${location.location_category}.svg`,
+    width: customLabels ? 1 : (selected ? 34 : 26),
+    height: customLabels ? 1 : (selected ? 38 : 29),
+    iconPath: customLabels ? TRANSPARENT_MARKER : `${assetBase}.svg`,
+    labelIcon: `${assetBase}.png`,
+    selected,
+    zIndex: selected ? 10 : 1,
     selectedIconPath: SELECTED_MARKER,
     anchor: { x: 0.5, y: 1 },
-    callout: {
+  }
+  if (customLabels) {
+    marker.customCallout = { display: 'ALWAYS', anchorY: 4 }
+  } else {
+    marker.callout = {
       content: location.name,
       color: selected ? '#174d5e' : '#152629',
       fontSize: 12,
@@ -52,8 +72,9 @@ function buildMarker(location: LocationItem, selected = false): WxMarker {
       bgColor: selected ? '#e7f0f1' : '#fafcfb',
       padding: 5,
       display: 'ALWAYS',
-    },
+    }
   }
+  return marker
 }
 
 Page({
@@ -62,6 +83,8 @@ Page({
     longitude: DEFAULT_LNG,
     scale: DEFAULT_ZOOM,
     markers: [] as WxMarker[],
+    customLabels: false,
+    mapFailed: false,
     rawLocations: [] as LocationItem[],
     categoryFilters: [ALL_LOCATIONS] as Array<typeof ALL_LOCATIONS | typeof LOCATION_CATEGORY_OPTIONS[number]>,
     activeCategory: 'all' as LocationCategory | 'all',
@@ -85,13 +108,14 @@ Page({
 
   onLoad() {
     syncTabBarForPage(1)
+    this.setData({ customLabels: supportsMapLabels() })
     ;(this as any)._locationRequestVersion = 0
     ;(this as any)._locationsLoadingVersion = null
     ;(this as any)._locationSchoolCode = ''
     ;(this as any)._selectedRequestVersion = 0
     ;(this as any)._hasLoadedLocations = false
     ;(this as any)._sheetScrollTop = 0
-    authStore.subscribe(state => {
+    ;(this as any)._unsubscribeAuth = authStore.subscribe(state => {
       const schoolId = campusStore.getState().currentSchool?.id
       this.setData({
         isLoggedIn: state.isLoggedIn,
@@ -143,6 +167,7 @@ Page({
   onUnload() {
     const unsubscribe = (this as any)._unsubscribeCampus
     if (unsubscribe) unsubscribe()
+    ;(this as any)._unsubscribeAuth?.()
     ;(this as any)._locationRequestVersion += 1
     ;(this as any)._locationsLoadingVersion = null
     ;(this as any)._selectedRequestVersion += 1
@@ -194,7 +219,7 @@ Page({
 
   buildVisibleMarkers(locations: LocationItem[], category: LocationCategory | 'all', selectedId?: number) {
     return locations.filter(location => category === 'all' || location.location_category === category)
-      .map(location => buildMarker(location, location.id === selectedId))
+      .map(location => buildMarker(location, location.id === selectedId, this.data.customLabels))
   },
 
   onCategoryTap(e: any) {
@@ -215,12 +240,13 @@ Page({
   },
 
   async onMarkerTap(e: any) {
-    const markerId = Number(e.detail.markerId)
+    const markerId = Number(e.detail?.markerId ?? e.currentTarget?.dataset?.id)
     const location = this.data.rawLocations.find(item => item.id === markerId)
     if (location) await this.openLocation(location)
   },
 
   async openLocation(location: LocationItem) {
+    if (this.data.selectedLocation?.location.id === location.id && !this.data.selectedLocation.error) return
     const requestVersion = ((this as any)._selectedRequestVersion || 0) + 1
     ;(this as any)._selectedRequestVersion = requestVersion
     ;(this as any)._sheetScrollTop = 0
@@ -445,6 +471,15 @@ Page({
 
   retryLocations() {
     void this.loadLocations()
+  },
+
+  onMapError() {
+    this.closeLocationCard()
+    this.setData({ mapFailed: true })
+  },
+
+  retryMap() {
+    this.setData({ mapFailed: false })
   },
 
   goToCreateLocation() {

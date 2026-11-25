@@ -7,6 +7,7 @@ export async function listNotifications(params?: {
   page?: number
   page_size?: number
   type?: string
+  is_read?: boolean
 }): Promise<NotificationListResponse> {
   const query = buildQuery(params)
   const raw = await http.get<any>(`/notifications${query ? `?${query}` : ''}`)

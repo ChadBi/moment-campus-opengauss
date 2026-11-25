@@ -3,7 +3,7 @@
 /* ============== 编辑页容器 ============== */
 .edit-post-page {
   min-height: 100vh;
-  padding: 0 0 160rpx;
+  padding-bottom: calc(48rpx + env(safe-area-inset-bottom));
 }
 
 /* ============== 加载 / 错误 ============== */

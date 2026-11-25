@@ -32,6 +32,8 @@ Page({
   data: {
     typeTabs: TYPE_TABS,
     activeType: 'all',
+    unreadOnly: false,
+    expandedId: 0,
 
     notifications: [] as any[],
     page: 1,
@@ -65,7 +67,7 @@ Page({
 
   // ============== 通知列表 ==============
   async refreshNotifications() {
-    this.setData({ page: 1, hasMore: true, notifications: [] })
+    this.setData({ page: 1, hasMore: true, notifications: [], expandedId: 0 })
     await this.loadNotifications(true)
   },
 
@@ -76,19 +78,19 @@ Page({
     const isFirstPage = this.data.page === 1
     this.setData({ loading: isFirstPage, loadingMore: !isFirstPage, loadError: '' })
     try {
-      const { activeType, page, pageSize } = this.data
-      const params: any = { page, page_size: pageSize }
-      if (activeType && activeType !== 'all') {
-        params.type = activeType
-      }
-      const res: any = await listNotifications(params)
+      const { activeType, page, pageSize, unreadOnly } = this.data
+      const res = await listNotifications({
+        page,
+        page_size: pageSize,
+        type: activeType === 'all' ? undefined : activeType,
+        is_read: unreadOnly ? false : undefined,
+      })
       if (requestVersion !== (this as any)._notificationRequest) return
       const list = (res.items || []).map((n: any) => this.normalizeNotification(n))
       this.setData({
         notifications: [...this.data.notifications, ...list],
-        hasMore: res.has_more !== undefined ? !!res.has_more : list.length >= pageSize,
+        hasMore: res.has_more,
         page: page + 1,
-        unreadCount: res.unread_count !== undefined ? Number(res.unread_count) : this.data.unreadCount,
       })
     } catch (e: any) {
       if (requestVersion === (this as any)._notificationRequest) {
@@ -106,13 +108,16 @@ Page({
       type_label: TYPE_LABELS[n.type] || n.type,
       type_icon: TYPE_ICONS[n.type] || 'bell',
       created_at_text: formatDate(n.created_at),
+      href: n.target_id && n.target_type === 'post' ? `/pages/post-detail/post-detail?id=${n.target_id}`
+        : n.target_id && n.target_type === 'location' ? `/subpackages/pages/locations/locations?id=${n.target_id}` : '',
     }
   },
 
   async loadUnreadCount() {
+    const readVersion = (this as any)._readVersion
     try {
-      const res: any = await getUnreadCount()
-      this.setData({ unreadCount: Number(res.unread_count || 0) })
+      const res = await getUnreadCount()
+      if (readVersion === (this as any)._readVersion) this.setData({ unreadCount: Number(res.unread_count || 0) })
     } catch (e) {
       // 静默
     }
@@ -126,17 +131,34 @@ Page({
     void this.refreshNotifications()
   },
 
+  onReadFilterTap(e: any) {
+    const unreadOnly = e.currentTarget.dataset.filter === 'unread'
+    if (unreadOnly === this.data.unreadOnly) return
+    this.setData({ unreadOnly })
+    void this.refreshNotifications()
+  },
+
+  goToPreferences() {
+    if (guardPageLogin('登录后即可设置通知偏好')) {
+      wx.navigateTo({ url: '/pages/notification-preferences/notification-preferences' })
+    }
+  },
+
   // ============== 单条标记已读 ==============
   async onNotificationTap(e: any) {
-    const id = e.currentTarget.dataset.id
+    const id = Number(e.currentTarget.dataset.id)
     if (!id) return
     const item = this.data.notifications.find((n: any) => n.id === id)
-    if (item && !item.is_read) {
+    if (!item) return
+    if (!item.href) this.setData({ expandedId: this.data.expandedId === id ? 0 : id })
+    if (!item.is_read) {
+      ;(this as any)._readVersion = ((this as any)._readVersion || 0) + 1
       // 先乐观更新
       this.updateItemInList(id, { is_read: true })
       this.setData({ unreadCount: Math.max(0, this.data.unreadCount - 1) })
       try {
         await markAsRead(Number(id))
+        if (this.data.unreadOnly && item.href) void this.refreshNotifications()
       } catch (err: any) {
         // 失败回滚
         this.updateItemInList(id, { is_read: false })
@@ -144,20 +166,19 @@ Page({
       }
     }
 
-    // 跳转相关帖子
-    if (item && item.target_type === 'post' && item.target_id) {
-      wx.navigateTo({ url: `/pages/post-detail/post-detail?id=${item.target_id}` })
-    }
+    if (item.href) wx.navigateTo({ url: item.href })
   },
 
   // ============== 全部标记已读 ==============
   async onMarkAllRead() {
     if (this.data.markingAllRead || this.data.unreadCount === 0) return
+    ;(this as any)._readVersion = ((this as any)._readVersion || 0) + 1
     this.setData({ markingAllRead: true })
     try {
       await markAllAsRead()
       const list = this.data.notifications.map((n: any) => ({ ...n, is_read: true }))
       this.setData({ notifications: list, unreadCount: 0 })
+      if (this.data.unreadOnly) void this.refreshNotifications()
       wx.showToast({ title: '已全部标记为已读', icon: 'success' })
     } catch (e: any) {
       wx.showToast({ title: e.message || '操作失败', icon: 'none' })
@@ -175,12 +196,16 @@ Page({
   },
 
   onPullDownRefresh() {
-    this.refreshNotifications().finally(() => wx.stopPullDownRefresh())
+    Promise.all([this.refreshNotifications(), this.loadUnreadCount()]).finally(() => wx.stopPullDownRefresh())
   },
 
   onReachBottom() {
-    if (this.data.hasMore && !this.data.loading && !this.data.loadingMore) {
+    if (this.data.hasMore && !this.data.loading && !this.data.loadingMore && !this.data.loadError) {
       this.loadNotifications()
     }
+  },
+
+  retryMore() {
+    void this.loadNotifications()
   },
 })

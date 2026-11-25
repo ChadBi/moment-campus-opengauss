@@ -9,6 +9,83 @@
   padding: 0 0 calc(var(--nav-content-gap) + env(safe-area-inset-bottom));
 }
 
+.composer-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16rpx;
+  padding-right: var(--page-gutter);
+}
+
+.composer-topbar .campus-page-heading {
+  padding-bottom: 22rpx;
+}
+
+.composer-save {
+  flex-shrink: 0;
+  color: var(--lake);
+}
+
+.composer-busy {
+  opacity: 0.6;
+}
+
+.composer-group {
+  margin: 0 var(--page-gutter) 18rpx;
+  padding: 17rpx 20rpx 4rpx;
+  border: 1rpx solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--paper);
+}
+
+.composer-group-title {
+  display: block;
+  color: var(--lake);
+  font-size: 28rpx;
+  font-weight: 750;
+  font-family: var(--font-display);
+}
+
+.composer-group .section {
+  margin: 0;
+  padding: 14rpx 0;
+  border: 0;
+  border-radius: 0;
+}
+
+.composer-group .section + .section {
+  border-top: 1rpx solid var(--ink-divider);
+}
+
+.composer-group .section-label {
+  margin-bottom: 10rpx;
+}
+
+.composer-group .ai-section {
+  margin: 3rpx 0 14rpx;
+  padding: 14rpx;
+}
+
+.composer-group .anonymous-row {
+  min-height: 76rpx;
+  justify-content: space-between;
+  gap: 10rpx;
+  margin: 0;
+  padding: 8rpx 0 12rpx;
+  border-top: 1rpx solid var(--ink-divider);
+  background: var(--paper);
+}
+
+.anonymous-copy {
+  flex: 1;
+  min-width: 0;
+}
+
+.anonymous-copy .anonymous-hint {
+  display: block;
+  margin: 2rpx 0 0;
+}
+
 /* ============== 通用 Section ============== */
 .section {
   background: var(--paper);
