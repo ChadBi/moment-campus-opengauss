@@ -6,14 +6,16 @@
 .publish-page {
   min-height: 100vh;
   /* 操作栏属于页面内容末端；仅为固定 TabBar 预留滚动空间。 */
-  padding: 0 0 calc(180rpx + env(safe-area-inset-bottom));
+  padding: 0 0 calc(var(--nav-content-gap) + env(safe-area-inset-bottom));
 }
 
 /* ============== 通用 Section ============== */
 .section {
   background: var(--paper);
-  padding: 24rpx 30rpx;
-  margin-bottom: 16rpx;
+  border: 1rpx solid var(--line);
+  border-radius: var(--radius-lg);
+  padding: 22rpx 24rpx;
+  margin: 0 var(--page-gutter) 16rpx;
 }
 
 .section-label {
@@ -380,8 +382,8 @@
 .action-bar {
   display: flex;
   align-items: center;
-  gap: 20rpx;
-  padding: 18rpx 30rpx;
+  gap: 12rpx;
+  padding: 18rpx var(--page-gutter);
   margin: 0 0 24rpx;
   background: transparent;
 }
@@ -391,7 +393,7 @@
   height: 88rpx;
   box-sizing: border-box;
   padding: 0;
-  border-radius: 44rpx;
+  border-radius: var(--radius-md);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -414,9 +416,8 @@
 }
 
 .action-btn.btn-primary {
-  background: var(--lake);
+  background: var(--action-warm);
   color: #ffffff;
-  box-shadow: var(--shadow-lake);
 }
 
 .action-btn.btn-primary.disabled {
@@ -437,10 +438,9 @@
 .ai-section {
   border: 1rpx solid rgba(23, 77, 94, 0.16);
   border-radius: 22rpx;
-  background: linear-gradient(120deg, rgba(255, 255, 255, 0.96), rgba(232, 242, 239, 0.82));
+  background: var(--lake-light);
   padding: 22rpx 26rpx;
-  margin-bottom: 18rpx;
-  box-shadow: 0 10rpx 24rpx rgba(23, 77, 94, 0.06);
+  margin: 0 var(--page-gutter) 18rpx;
 }
 
 .ai-header {

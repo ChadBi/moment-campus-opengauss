@@ -10,7 +10,11 @@
  */
 
 // SVG 内部路径（lucide-react 图标，stroke-width=2）
+import { LOCATION_CATEGORIES, LOCATION_CATEGORY_OPTIONS } from '../../utils/location-categories'
+
 const ICON_PATHS: Record<string, string> = {
+  layers: '<path d="m12 3 9 5-9 5-9-5 9-5Zm-9 9 9 5 9-5m-18 5 9 5 9-5"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
   'home': '<path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/>',
   'map': '<polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21 3 6"/><line x1="9" x2="9" y1="3" y2="18"/><line x1="15" x2="15" y1="6" y2="21"/>',
   'plus-circle': '<circle cx="12" cy="12" r="10"/><path d="M8 12h8"/><path d="M12 8v8"/>',
@@ -60,7 +64,8 @@ const ICON_PATHS: Record<string, string> = {
 
 // SVG 模板：fill=none, stroke=动态颜色, stroke-width=2
 function buildSvgSrc(name: string, color: string): string {
-  const inner = ICON_PATHS[name];
+  const category = LOCATION_CATEGORY_OPTIONS.find(item => item.icon === name)
+  const inner = category ? '<path d="' + LOCATION_CATEGORIES[category.key].path + '"/>' : ICON_PATHS[name]
   if (!inner) return '';
   const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="' + color + '" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + inner + '</svg>';
   // 微信小程序 image 支持 base64 data URI

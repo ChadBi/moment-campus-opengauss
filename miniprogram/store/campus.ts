@@ -1,5 +1,6 @@
 import type { School } from '../types'
 import { normalizeSchool } from '../services/normalize'
+import { DEFAULT_SCHOOL_CODE } from '../config/default-school'
 
 interface CampusState {
   currentSchool: School | null
@@ -8,11 +9,9 @@ interface CampusState {
 
 type CampusListener = (state: CampusState) => void
 
-const DEFAULT_SCHOOL = 'jiangnan'
-
 const state: CampusState = {
   currentSchool: null,
-  schoolCode: DEFAULT_SCHOOL,
+  schoolCode: DEFAULT_SCHOOL_CODE,
 }
 
 const listeners: Set<CampusListener> = new Set()
@@ -50,7 +49,7 @@ export const campusStore = {
   },
 
   setSchoolCode(code: string) {
-    const next = String(code || DEFAULT_SCHOOL)
+    const next = String(code || DEFAULT_SCHOOL_CODE)
     state.schoolCode = next
     wx.setStorageSync('school_code', next)
     notify()

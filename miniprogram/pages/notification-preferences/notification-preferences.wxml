@@ -1,4 +1,5 @@
 <view class="np-page">
+  <view class="campus-page-heading">通知偏好</view>
   <!-- 未登录占位 -->
   <view wx:if="{{!isLoggedIn}}" class="login-guide">
     <icon name="bell" size="88rpx" color="#9aabae" />

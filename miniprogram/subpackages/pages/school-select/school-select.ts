@@ -3,6 +3,7 @@ import { authStore } from '../../../store/auth'
 import { campusStore } from '../../../store/campus'
 import { resolveImageUrl } from '../../../services/request'
 import { clearSchoolCache } from '../../../utils/school-cache'
+import { isRegistrationSchool } from '../../../utils/campus-permission'
 
 interface SchoolView {
   id: number
@@ -36,7 +37,10 @@ Page({
     selectedId: 0 as number,
     selectedCode: '' as string,
     selectedName: '' as string,
+    currentCode: '',
+    readOnlySelection: false,
     loading: false,
+    loadError: '',
     submitting: false,
   },
 
@@ -47,27 +51,28 @@ Page({
   },
 
   async loadSchools() {
-    this.setData({ loading: true })
+    this.setData({ loading: true, loadError: '' })
     try {
       const res = await listSchools()
-      const current = campusStore.getState().currentSchool
-      const currentId = (current && current.id) || 0
-      const schools: SchoolView[] = res.map(s => ({
+      const currentCode = campusStore.getState().schoolCode
+      const current = res.find(school => school.code === currentCode)
+      const schools: SchoolView[] = res.filter(school => school.is_active).map(s => ({
         ...s,
         logoUrl: resolveImageUrl(s.logo_url),
         logoText: getSchoolLogoText(s.name, s.code),
-        selected: s.id === currentId,
+        selected: s.code === currentCode,
       }))
       this.setData({
         schools,
         filteredSchools: schools,
         searchQuery: '',
-        selectedId: currentId,
+        currentCode,
+        selectedId: current?.id || 0,
         selectedCode: (current && current.code) || '',
         selectedName: (current && current.name) || '',
       })
     } catch (e: any) {
-      wx.showToast({ title: e.message || '加载学校失败', icon: 'none' })
+      this.setData({ loadError: e.message || '加载学校失败' })
     } finally {
       this.setData({ loading: false })
     }
@@ -101,12 +106,14 @@ Page({
       selected: s.id === id,
     }))
     const selected = schools.find(s => s.id === id)
+    const user = authStore.getState().user
     this.setData({
       schools,
       filteredSchools: this.filterSchools(this.data.searchQuery, schools),
       selectedId: id,
       selectedCode: selected?.code || '',
       selectedName: selected?.name || '',
+      readOnlySelection: Boolean(selected && user && user.role !== 'super_admin' && !isRegistrationSchool(user, selected.id)),
     })
   },
 
@@ -117,6 +124,10 @@ Page({
       return
     }
     if (this.data.submitting) return
+    if (code === this.data.currentCode) {
+      wx.navigateBack({ delta: 1 })
+      return
+    }
     this.setData({ submitting: true })
     try {
       const oldState = campusStore.getState()

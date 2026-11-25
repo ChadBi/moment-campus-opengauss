@@ -17,7 +17,10 @@
 .swiper-wrap {
   position: relative;
   width: 100%;
-  background: var(--ink);
+  background: var(--mist);
+  border: 1rpx solid var(--line);
+  border-radius: var(--radius-md);
+  overflow: hidden;
 }
 
 .swiper {
@@ -46,10 +49,14 @@
 .content-card {
   background: var(--paper);
   padding: 30rpx;
-  margin: 20rpx 24rpx;
+  margin: 20rpx var(--page-gutter);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-sm);
   border: 1rpx solid rgba(216, 225, 227, 0.6);
+}
+
+.post-load-error {
+  padding: 24rpx var(--page-gutter);
 }
 
 .title-row {

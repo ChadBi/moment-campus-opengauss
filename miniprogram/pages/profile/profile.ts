@@ -15,6 +15,7 @@ import {
 } from '../../services/auth'
 import { navigateToTab, syncTabBarForPage } from '../../utils/tab-navigation'
 import { isRegistrationSchool } from '../../utils/campus-permission'
+import { POST_STATUS_LABELS } from '../../utils/post-status'
 
 const STATUS_TABS = [
   { key: 'all', label: '全部' },
@@ -25,15 +26,6 @@ const STATUS_TABS = [
   { key: 'conflict', label: '冲突中' },
   { key: 'archived', label: '已归档' },
 ]
-
-const STATUS_LABELS: Record<string, string> = {
-  draft: '草稿',
-  pending: '待审核',
-  published: '已发布',
-  expired: '已过期',
-  conflict: '冲突中',
-  archived: '已归档',
-}
 
 const PROFILE_REFRESH_INTERVAL_MS = 60 * 1000
 
@@ -430,7 +422,7 @@ Page({
       ...normalized,
       images,
       cover: images[0]?.thumbnail_url || images[0]?.image_url || '',
-      status_label: STATUS_LABELS[normalized.status] || normalized.status,
+      status_label: POST_STATUS_LABELS[normalized.status] || normalized.status,
       created_at_text: formatDate(normalized.created_at),
       like_count_text: formatCount(normalized.like_count || 0),
       comment_count_text: formatCount(normalized.comment_count || 0),

@@ -4,13 +4,14 @@ declare const __ENV__: string | undefined
 
 export type MiniProgramEnv = 'dev' | 'experience' | 'prod'
 
-// 真机调试时手机无法访问电脑的 localhost，开发环境统一走当前电脑的局域网地址。
-// ⚠️ 如果你换了 Wi-Fi / 网段，必须同时改 3 处（否则小程序 AI Skills 里的图片/请求仍然连 localhost 真机失败）：
+// 模拟器直连本机。真机无法访问电脑的 localhost，改用开发机的局域网地址。
+// 真机调试换 Wi-Fi / 网段时，需同步更新以下三个局域网地址：
 //   1. miniprogram/config/env.ts              → DEV_LAN_HOST
 //   2. miniprogram/skills/moment-campus/utils/util.js    → DEV_LAN_HOST 常量（resolveImageUrl 拼接 /uploads/）
 //   3. miniprogram/skills/moment-campus/utils/request.js → DEV_LAN_HOST 常量（BASE_URL 拼接）
 // 一键查本机局域网 IP：Get-NetIPAddress -AddressFamily IPv4 | ? IPAddress -notlike '127.*' | ? IPAddress -notlike '169.254.*' | select InterfaceAlias,IPAddress
 const DEV_LAN_HOST = '192.168.3.10'
+const DEVTOOLS_HOST = '127.0.0.1'
 
 const HOSTS: Record<MiniProgramEnv, { api: string; image: string }> = {
   dev: { api: `http://${DEV_LAN_HOST}:8000`, image: `http://${DEV_LAN_HOST}:8000` },
@@ -34,7 +35,11 @@ function resolveEnv(): MiniProgramEnv {
 }
 
 export const ENV = resolveEnv()
-const cfg = HOSTS[ENV]
+const deviceApi = wx as typeof wx & { getDeviceInfo?: () => { platform: string } }
+const isDevTools = ENV === 'dev' &&
+  (deviceApi.getDeviceInfo?.() ?? wx.getSystemInfoSync()).platform === 'devtools'
+const devToolsUrl = `http://${DEVTOOLS_HOST}:8000`
+const cfg = isDevTools ? { api: devToolsUrl, image: devToolsUrl } : HOSTS[ENV]
 export const API_HOST = cfg.api
 export const IMAGE_HOST = cfg.image
 export const BASE_URL = `${API_HOST}/api/v1`

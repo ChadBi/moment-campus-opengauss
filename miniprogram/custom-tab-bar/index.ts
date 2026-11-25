@@ -1,16 +1,16 @@
 import { getCurrentPageTabBarIndex, getPreparedTabBarPath, getTabBarIndex, getTabBarPath, prepareTabBarSwitch, setPreparedTabBarPath, setTabBarIndex } from '../utils/tab-navigation'
-import { authStore } from '../store/auth'
+import { requireLogin } from '../utils/auth-guard'
 
 Component({
   data: {
     selected: 0,
-    color: 'rgba(255,255,255,0.75)',
-    list: [
-      { pagePath: '/pages/home/home' },
-      { pagePath: '/pages/map/map' },
-      { pagePath: '/pages/search/search' },
-      { pagePath: '/pages/publish/publish' },
-      { pagePath: '/pages/profile/profile' },
+    entries: [
+      { key: 'map', index: 1, path: '/pages/map/map', label: '地图', icon: 'map' },
+      { key: 'posts', index: 0, path: '/pages/home/home', label: '帖子', icon: 'home' },
+      { key: 'locations', index: -1, path: '/subpackages/pages/locations/locations', label: '地点', icon: 'map-pin' },
+      { key: 'search', index: 2, path: '/pages/search/search', label: '搜索', icon: 'search' },
+      { key: 'notifications', index: -1, path: '/pages/notifications/notifications', label: '通知', icon: 'bell' },
+      { key: 'profile', index: 4, path: '/pages/profile/profile', label: '我的', icon: 'user' },
     ]
   },
 
@@ -31,22 +31,21 @@ Component({
 
   methods: {
     switchTab(e: any) {
-      const path = String(e.currentTarget.dataset.path || '')
-      const index = Number(e.currentTarget.dataset.index)
-      if (!path || !Number.isInteger(index) || index < 0 || index > 4) return
-
-      // 游客不能进入发布页：点击发布按钮只提示登录，不改变当前页面。
-      if (index === 3 && !authStore.getState().isLoggedIn) {
-        wx.showModal({
-          title: '请先登录',
-          content: '登录后才能发布帖子',
-          showCancel: false,
-          confirmText: '知道了',
+      const entry = this.data.entries.find(item => item.key === e.currentTarget.dataset.key)
+      if (!entry || (this as any)._switching) return
+      const { path, index } = entry
+      if (index < 0) {
+        if (entry.key === 'notifications' && !requireLogin('登录后即可查看通知')) return
+        ;(this as any)._switching = true
+        wx.navigateTo({
+          url: path,
+          fail: () => wx.showToast({ title: '页面打开失败，请稍后再试', icon: 'none' }),
+          complete: () => { (this as any)._switching = false },
         })
         return
       }
 
-      if ((this as any)._switching || this.data.selected === index) return
+      if (this.data.selected === index) return
 
       const previousSelected = this.data.selected
       const previousPath = getTabBarPath(previousSelected)

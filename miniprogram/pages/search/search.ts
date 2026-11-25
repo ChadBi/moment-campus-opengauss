@@ -3,13 +3,17 @@ import { formatDate, formatCount, truncateText, getRemainingTime } from '../../u
 import { campusStore } from '../../store/campus'
 import { normalizePost } from '../../services/normalize'
 import { syncTabBarForPage } from '../../utils/tab-navigation'
+import { getLocations } from '../../services/locations'
+import { LOCATION_CATEGORIES } from '../../utils/location-categories'
+import { POST_STATUS_LABELS } from '../../utils/post-status'
+import type { LocationItem } from '../../types'
 
 const HISTORY_PREFIX = 'search_history_'
 const MAX_HISTORY = 20
 
 // 按学校 code 分键：切换学校后历史互不干扰（对齐 Web `moment_search_recent::<schoolCode>`）
 function historyKey(): string {
-  const schoolCode = campusStore.getState().schoolCode || 'jiangnan'
+  const schoolCode = campusStore.getState().schoolCode
   return `${HISTORY_PREFIX}${schoolCode}`
 }
 
@@ -20,12 +24,14 @@ Page({
     keyword: '',
     searching: false,
     hasSearched: false,
+    searchError: '',
     // 搜索历史
     history: [] as string[],
     // 热门标签
     hotTags: [] as string[],
     // 结果列表（统一为 Post[]）
     results: [] as any[],
+    locationMatches: [] as Array<LocationItem & { categoryLabel: string }>,
     total: 0,
     page: 1,
     hasMore: false,
@@ -42,8 +48,18 @@ Page({
 
   onLoad() {
     syncTabBarForPage(2)
-    this.loadHistory()
-    this.loadHotTags()
+    ;(this as any)._unsubscribeCampus = campusStore.subscribe(state => {
+      if ((this as any)._searchSchoolCode === state.schoolCode) return
+      ;(this as any)._searchSchoolCode = state.schoolCode
+      this.resetSearchResults()
+      this.setData({ hotTags: [] })
+      this.loadHistory()
+      void this.loadHotTags()
+    })
+  },
+
+  onUnload() {
+    ;(this as any)._unsubscribeCampus?.()
   },
 
   onShow() {
@@ -76,8 +92,10 @@ Page({
   },
 
   async loadHotTags() {
+    const schoolCode = campusStore.getState().schoolCode
     try {
       const res: any = await getHotTags()
+      if (schoolCode !== campusStore.getState().schoolCode) return
       const tags = (res && (res.tags || res.data)) || []
       this.setData({ hotTags: Array.isArray(tags) ? tags : [] })
     } catch {
@@ -93,28 +111,32 @@ Page({
   onModeSwitch(e: any) {
     const mode = e.currentTarget.dataset.mode
     if (mode === this.data.mode) return
+    this.setData({ mode })
+    this.resetSearchResults()
+  },
+
+  onClearInput() {
+    this.setData({ keyword: '' })
+    this.resetSearchResults()
+  },
+
+  resetSearchResults() {
+    ;(this as any)._searchRequest = ((this as any)._searchRequest || 0) + 1
     this.setData({
-      mode,
       hasSearched: false,
       results: [],
+      locationMatches: [],
+      searching: false,
+      loadingMore: false,
+      hasMore: false,
+      searchError: '',
       total: 0,
       aiIntent: '',
       aiReasons: [],
       aiMatchReasons: {},
       aiFallback: false,
       aiFallbackReason: '',
-    })
-  },
-
-  onClearInput() {
-    this.setData({
-      keyword: '',
-      hasSearched: false,
-      results: [],
-      total: 0,
-      aiIntent: '',
-      aiReasons: [],
-      aiMatchReasons: {},
+      aiQuery: '',
     })
   },
 
@@ -165,35 +187,51 @@ Page({
     }
 
     this.saveHistory(keyword)
+    this.resetSearchResults()
+    const requestVersion = (this as any)._searchRequest as number
+    const mode = this.data.mode
     this.setData({
       searching: true,
       hasSearched: true,
-      results: [],
       page: 1,
-      aiIntent: '',
-      aiReasons: [],
-      aiMatchReasons: {},
-      aiFallback: false,
-      aiFallbackReason: '',
       aiQuery: keyword,
     })
 
+    const locations = this.loadLocationMatches(keyword, requestVersion)
     try {
-      if (this.data.mode === 'ai') {
-        await this.runAiSearch(keyword, 1)
+      if (mode === 'ai') {
+        await this.runAiSearch(keyword, 1, requestVersion)
       } else {
-        await this.runNormalSearch(keyword, 1)
+        await this.runNormalSearch(keyword, 1, requestVersion)
       }
     } catch (e: any) {
-      wx.showToast({ title: e.message || '搜索失败', icon: 'none' })
+      if (requestVersion === (this as any)._searchRequest) this.setData({ searchError: e.message || '搜索失败' })
     } finally {
-      this.setData({ searching: false })
+      await locations
+      if (requestVersion === (this as any)._searchRequest) this.setData({ searching: false })
+    }
+  },
+
+  async loadLocationMatches(keyword: string, requestVersion: number) {
+    try {
+      const locations = await getLocations(campusStore.getState().schoolCode)
+      if (requestVersion !== (this as any)._searchRequest) return
+      const query = keyword.toLowerCase()
+      const locationMatches = locations
+        .map(item => ({ ...item, categoryLabel: LOCATION_CATEGORIES[item.location_category].label }))
+        .filter(item => [item.name, item.description, item.building, item.categoryLabel]
+          .some(value => value?.toLowerCase().includes(query)))
+        .slice(0, 5)
+      this.setData({ locationMatches })
+    } catch {
+      // 地点匹配为补充结果，帖子搜索仍可使用。
     }
   },
 
   // ============== 普通搜索 ==============
-  async runNormalSearch(keyword: string, page: number) {
+  async runNormalSearch(keyword: string, page: number, requestVersion: number) {
     const res: any = await searchPosts({ keyword, page, page_size: 20 })
+    if (requestVersion !== (this as any)._searchRequest) return
     const list = (res.items || []).map((p: any) => this.normalizePost(p))
     this.setData({
       results: page === 1 ? list : [...this.data.results, ...list],
@@ -204,8 +242,9 @@ Page({
   },
 
   // ============== AI 搜索 ==============
-  async runAiSearch(query: string, page: number) {
+  async runAiSearch(query: string, page: number, requestVersion: number) {
     const res: any = await aiSearch({ query, page, page_size: 20 })
+    if (requestVersion !== (this as any)._searchRequest) return
     const items = res.items || []
     const matchReasons = (res && res.match_reasons) || {}
 
@@ -244,6 +283,7 @@ Page({
     const images = post.images || []
     return {
       ...post,
+      status_label: POST_STATUS_LABELS[post.status] || '',
       cover: images[0]?.thumbnail_url || images[0]?.image_url || '',
       created_at_text: formatDate(post.created_at),
       remaining_text: post.expire_at ? getRemainingTime(post.expire_at) : '',
@@ -259,17 +299,20 @@ Page({
   async onLoadMore() {
     if (this.data.loadingMore || !this.data.hasMore || this.data.searching) return
     const nextPage = this.data.page + 1
+    const requestVersion = (this as any)._searchRequest as number
     this.setData({ loadingMore: true })
     try {
       if (this.data.mode === 'ai') {
-        await this.runAiSearch(this.data.aiQuery, nextPage)
+        await this.runAiSearch(this.data.aiQuery, nextPage, requestVersion)
       } else {
-        await this.runNormalSearch(this.data.keyword, nextPage)
+        await this.runNormalSearch(this.data.aiQuery, nextPage, requestVersion)
       }
     } catch (e: any) {
-      wx.showToast({ title: e.message || '加载失败', icon: 'none' })
+      if (requestVersion === (this as any)._searchRequest) {
+        wx.showToast({ title: e.message || '加载失败', icon: 'none' })
+      }
     } finally {
-      this.setData({ loadingMore: false })
+      if (requestVersion === (this as any)._searchRequest) this.setData({ loadingMore: false })
     }
   },
 
@@ -282,6 +325,11 @@ Page({
     const id = e.currentTarget.dataset.id
     if (!id) return
     wx.navigateTo({ url: `/pages/post-detail/post-detail?id=${id}` })
+  },
+
+  goToLocation(e: any) {
+    const id = Number(e.currentTarget.dataset.id)
+    if (id) wx.navigateTo({ url: `/subpackages/pages/locations/locations?id=${id}` })
   },
 
   // AI 卡片中展示该帖子的匹配理由

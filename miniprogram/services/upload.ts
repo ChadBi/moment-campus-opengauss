@@ -1,10 +1,11 @@
 import { http, resolveImageUrl, getAccessToken } from './request'
 import { BASE_URL } from '../config/env'
+import { DEFAULT_SCHOOL_CODE } from '../config/default-school'
 
 export async function uploadImage(filePath: string): Promise<{ url: string; thumbnail_url?: string }> {
   return new Promise((resolve, reject) => {
     const token = getAccessToken()
-    const schoolCode = wx.getStorageSync('school_code') || 'jiangnan'
+    const schoolCode = wx.getStorageSync('school_code') || DEFAULT_SCHOOL_CODE
 
     wx.uploadFile({
       url: `${BASE_URL}/upload/image`,
@@ -31,7 +32,7 @@ export async function uploadImage(filePath: string): Promise<{ url: string; thum
 export async function uploadAvatar(filePath: string): Promise<string> {
   return new Promise((resolve, reject) => {
     const token = getAccessToken()
-    const schoolCode = wx.getStorageSync('school_code') || 'jiangnan'
+    const schoolCode = wx.getStorageSync('school_code') || DEFAULT_SCHOOL_CODE
 
     wx.uploadFile({
       url: `${BASE_URL}/users/me/avatar`,

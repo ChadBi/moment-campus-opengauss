@@ -39,6 +39,7 @@ Page({
     hasMore: true,
     loading: false,
     loadingMore: false,
+    loadError: '',
 
     unreadCount: 0,
     markingAllRead: false,
@@ -65,13 +66,15 @@ Page({
   // ============== 通知列表 ==============
   async refreshNotifications() {
     this.setData({ page: 1, hasMore: true, notifications: [] })
-    await this.loadNotifications()
+    await this.loadNotifications(true)
   },
 
-  async loadNotifications() {
-    if (this.data.loading || this.data.loadingMore) return
+  async loadNotifications(reset = false) {
+    if (!reset && (this.data.loading || this.data.loadingMore)) return
+    const requestVersion = ((this as any)._notificationRequest || 0) + 1
+    ;(this as any)._notificationRequest = requestVersion
     const isFirstPage = this.data.page === 1
-    this.setData({ loading: isFirstPage, loadingMore: !isFirstPage })
+    this.setData({ loading: isFirstPage, loadingMore: !isFirstPage, loadError: '' })
     try {
       const { activeType, page, pageSize } = this.data
       const params: any = { page, page_size: pageSize }
@@ -79,6 +82,7 @@ Page({
         params.type = activeType
       }
       const res: any = await listNotifications(params)
+      if (requestVersion !== (this as any)._notificationRequest) return
       const list = (res.items || []).map((n: any) => this.normalizeNotification(n))
       this.setData({
         notifications: [...this.data.notifications, ...list],
@@ -87,9 +91,11 @@ Page({
         unreadCount: res.unread_count !== undefined ? Number(res.unread_count) : this.data.unreadCount,
       })
     } catch (e: any) {
-      wx.showToast({ title: e.message || '加载通知失败', icon: 'none' })
+      if (requestVersion === (this as any)._notificationRequest) {
+        this.setData({ loadError: e.message || '加载通知失败' })
+      }
     } finally {
-      this.setData({ loading: false, loadingMore: false })
+      if (requestVersion === (this as any)._notificationRequest) this.setData({ loading: false, loadingMore: false })
     }
   },
 
@@ -116,8 +122,8 @@ Page({
   onTypeTabTap(e: any) {
     const key = e.currentTarget.dataset.key
     if (!key || key === this.data.activeType) return
-    this.setData({ activeType: key, page: 1, hasMore: true, notifications: [] })
-    this.loadNotifications()
+    this.setData({ activeType: key })
+    void this.refreshNotifications()
   },
 
   // ============== 单条标记已读 ==============
@@ -146,11 +152,7 @@ Page({
 
   // ============== 全部标记已读 ==============
   async onMarkAllRead() {
-    if (this.data.markingAllRead) return
-    if (this.data.notifications.length === 0) {
-      wx.showToast({ title: '暂无通知', icon: 'none' })
-      return
-    }
+    if (this.data.markingAllRead || this.data.unreadCount === 0) return
     this.setData({ markingAllRead: true })
     try {
       await markAllAsRead()

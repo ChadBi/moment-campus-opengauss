@@ -266,6 +266,7 @@ export interface LocationItem {
   school_id: number
   name: string
   description?: string
+  location_category: import('../utils/location-categories').LocationCategory
   latitude: number
   longitude: number
   floor?: string

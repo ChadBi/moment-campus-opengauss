@@ -7,6 +7,7 @@ import type {
   LocationSummary,
 } from '../types'
 import { normalizeLocation, normalizeLocationSummary } from './normalize'
+import type { LocationCategory } from '../utils/location-categories'
 import { buildQuery } from '../utils/query'
 
 export async function getLocations(schoolCode?: string): Promise<LocationItem[]> {
@@ -26,6 +27,7 @@ export async function createLocation(data: {
   latitude: number
   longitude: number
   description?: string
+  location_category?: LocationCategory
   building?: string
   floor?: string
 }): Promise<CreateLocationResult> {

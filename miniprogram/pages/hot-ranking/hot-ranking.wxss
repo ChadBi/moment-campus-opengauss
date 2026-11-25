@@ -126,7 +126,7 @@
 }
 
 .ranking-content {
-  padding: 24rpx 24rpx 50rpx;
+  padding: 24rpx var(--page-gutter) 50rpx;
 }
 
 .ranking-caption {

@@ -6,6 +6,8 @@ import { requireLogin } from '../../utils/auth-guard'
 import { syncTabBarForPage } from '../../utils/tab-navigation'
 import { canWriteInCurrentSchool } from '../../utils/campus-permission'
 import type { LocationItem, LocationReview, MapLocationPanel, MapMarker } from '../../types'
+import { ALL_LOCATIONS, LOCATION_CATEGORY_OPTIONS, type LocationCategory } from '../../utils/location-categories'
+import { DEFAULT_SCHOOL_VIEW } from '../../config/default-school'
 
 interface WxMarker extends MapMarker {
   width: number
@@ -22,21 +24,12 @@ interface WxMarker extends MapMarker {
   }
 }
 
-const DEFAULT_LAT = 31.483652
-const DEFAULT_LNG = 120.27116
-const DEFAULT_ZOOM = 16
-const VERIFIED_MARKER = '/assets/map-marker-verified.svg'
-const UNVERIFIED_MARKER = '/assets/map-marker-unverified.svg'
+const { lat: DEFAULT_LAT, lng: DEFAULT_LNG, zoom: DEFAULT_ZOOM } = DEFAULT_SCHOOL_VIEW
 const SELECTED_MARKER = '/assets/map-marker-selected.svg'
 
 function formatStars(score: number): string {
   const full = Math.max(0, Math.min(5, Math.round(score || 0)))
   return '★'.repeat(full) + '☆'.repeat(5 - full)
-}
-
-function formatCallout(location: LocationItem): string {
-  const score = location.avg_score > 0 ? `★${location.avg_score.toFixed(1)}` : '暂无评分'
-  return `${location.name} · ${score}`
 }
 
 function buildMarker(location: LocationItem, selected = false): WxMarker {
@@ -46,18 +39,18 @@ function buildMarker(location: LocationItem, selected = false): WxMarker {
     latitude: location.latitude,
     longitude: location.longitude,
     title: location.name,
-    width: selected ? 36 : 30,
-    height: selected ? 42 : 36,
-    iconPath: selected ? SELECTED_MARKER : (location.is_verified ? VERIFIED_MARKER : UNVERIFIED_MARKER),
+    width: selected ? 34 : 26,
+    height: selected ? 38 : 29,
+    iconPath: `/assets/map-categories/${location.location_category}.svg`,
     selectedIconPath: SELECTED_MARKER,
     anchor: { x: 0.5, y: 1 },
     callout: {
-      content: formatCallout(location),
-      color: '#152629',
+      content: location.name,
+      color: selected ? '#174d5e' : '#152629',
       fontSize: 12,
       borderRadius: 14,
-      bgColor: '#fafcfb',
-      padding: 8,
+      bgColor: selected ? '#e7f0f1' : '#fafcfb',
+      padding: 5,
       display: 'ALWAYS',
     },
   }
@@ -70,6 +63,8 @@ Page({
     scale: DEFAULT_ZOOM,
     markers: [] as WxMarker[],
     rawLocations: [] as LocationItem[],
+    categoryFilters: [ALL_LOCATIONS] as Array<typeof ALL_LOCATIONS | typeof LOCATION_CATEGORY_OPTIONS[number]>,
+    activeCategory: 'all' as LocationCategory | 'all',
     schoolName: '加载中...',
     locationsLoading: false,
     locationsError: false,
@@ -138,6 +133,8 @@ Page({
         sheetDragOffset: 0,
         markers: [],
         rawLocations: [],
+        categoryFilters: [ALL_LOCATIONS],
+        activeCategory: 'all',
       })
       void this.loadLocations(version)
     })
@@ -153,6 +150,7 @@ Page({
 
   onShow() {
     syncTabBarForPage(1)
+    if ((this as any)._hasLoadedLocations) this.openPendingLocation()
     if (!(this as any)._hasLoadedLocations && (this as any)._locationsLoadingVersion === null) {
       void this.loadLocations((this as any)._locationRequestVersion || 0)
     }
@@ -168,13 +166,19 @@ Page({
     try {
       const locations = await getLocations(schoolCode)
       if (schoolCode !== campusStore.getState().schoolCode || requestVersion !== ((this as any)._locationRequestVersion || 0)) return
+      const available = new Set(locations.map(location => location.location_category))
+      const activeCategory = this.data.activeCategory
+      const nextCategory = activeCategory === 'all' || available.has(activeCategory) ? activeCategory : 'all'
       this.setData({
-        markers: locations.map(location => buildMarker(location)),
+        markers: this.buildVisibleMarkers(locations, nextCategory),
         rawLocations: locations,
+        categoryFilters: [ALL_LOCATIONS, ...LOCATION_CATEGORY_OPTIONS.filter(item => available.has(item.key))],
+        activeCategory: nextCategory,
         selectedLocation: null,
         locationsError: false,
       })
       ;(this as any)._hasLoadedLocations = true
+      this.openPendingLocation()
     } catch (e: any) {
       if (schoolCode !== campusStore.getState().schoolCode || requestVersion !== ((this as any)._locationRequestVersion || 0)) return
       console.error('加载地点标记失败', e)
@@ -188,22 +192,40 @@ Page({
     }
   },
 
-  selectMarker(locationId: number) {
-    this.setData({
-      markers: this.data.rawLocations.map(location => buildMarker(location, location.id === locationId)),
-    })
+  buildVisibleMarkers(locations: LocationItem[], category: LocationCategory | 'all', selectedId?: number) {
+    return locations.filter(location => category === 'all' || location.location_category === category)
+      .map(location => buildMarker(location, location.id === selectedId))
+  },
+
+  onCategoryTap(e: any) {
+    const category = e.currentTarget.dataset.category as LocationCategory | 'all'
+    if (category === this.data.activeCategory) return
+    this.setData({ activeCategory: category })
+    this.closeLocationCard()
+  },
+
+  openPendingLocation() {
+    const target = wx.getStorageSync('map_location_focus')
+    if (!target || target.schoolCode !== campusStore.getState().schoolCode) return
+    wx.removeStorageSync('map_location_focus')
+    const location = this.data.rawLocations.find(item => item.id === target.id)
+    if (!location) return
+    this.setData({ activeCategory: 'all', latitude: location.latitude, longitude: location.longitude })
+    void this.openLocation(location)
   },
 
   async onMarkerTap(e: any) {
     const markerId = Number(e.detail.markerId)
     const location = this.data.rawLocations.find(item => item.id === markerId)
-    if (!location) return
+    if (location) await this.openLocation(location)
+  },
 
+  async openLocation(location: LocationItem) {
     const requestVersion = ((this as any)._selectedRequestVersion || 0) + 1
     ;(this as any)._selectedRequestVersion = requestVersion
     ;(this as any)._sheetScrollTop = 0
-    this.selectMarker(location.id)
     this.setData({
+      markers: this.buildVisibleMarkers(this.data.rawLocations, this.data.activeCategory, location.id),
       selectedLocation: {
         location,
         scoreText: location.avg_score > 0 ? location.avg_score.toFixed(1) : '暂无',
@@ -274,7 +296,7 @@ Page({
       sheetExpanded: false,
       sheetDragging: false,
       sheetDragOffset: 0,
-      markers: this.data.rawLocations.map(location => buildMarker(location)),
+      markers: this.buildVisibleMarkers(this.data.rawLocations, this.data.activeCategory),
     })
   },
 
@@ -415,6 +437,14 @@ Page({
 
   goToLocationsPage() {
     wx.navigateTo({ url: '/subpackages/pages/locations/locations' })
+  },
+
+  goToSchoolSelect() {
+    wx.navigateTo({ url: '/subpackages/pages/school-select/school-select?mode=switch' })
+  },
+
+  retryLocations() {
+    void this.loadLocations()
   },
 
   goToCreateLocation() {

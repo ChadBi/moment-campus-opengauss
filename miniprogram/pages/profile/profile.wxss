@@ -6,13 +6,15 @@
 .profile-page {
   min-height: 100vh;
   background: var(--mist);
-  padding-bottom: 220rpx;
+  padding-bottom: calc(var(--nav-content-gap) + env(safe-area-inset-bottom));
 }
 
 /* ============== 未登录态「点击登录」引导卡片（与 user-card 同湖蓝风格，经验 322067：不做占位补丁，独立引导） ============== */
 .login-entry-card {
   background: var(--lake);
-  padding: 44rpx 30rpx 48rpx;
+  margin: 12rpx var(--page-gutter) 0;
+  padding: 28rpx;
+  border-radius: var(--radius-lg);
   display: flex;
   align-items: center;
   color: #ffffff;
@@ -34,7 +36,6 @@
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  box-shadow: 0 8rpx 20rpx rgba(15, 58, 71, 0.2);
 }
 
 .login-entry-text {
@@ -69,7 +70,9 @@
 /* ============== 用户信息卡片（稳定墨青底色，保证白字可读） ============== */
 .user-card {
   background: var(--lake);
-  padding: 40rpx 30rpx 50rpx;
+  margin: 12rpx var(--page-gutter) 0;
+  padding: 30rpx 24rpx 36rpx;
+  border-radius: var(--radius-lg);
   color: #ffffff;
   position: relative;
 }
@@ -292,11 +295,10 @@
 
 /* ============== 加入的学校模块（对齐 Web ProfilePage D2） ============== */
 .schools-section {
-  margin: 30rpx 30rpx 0;
+  margin: 22rpx var(--page-gutter) 0;
   background: var(--paper);
   border: 1rpx solid rgba(216, 225, 227, 0.6);
   border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-sm);
   overflow: hidden;
 }
 
@@ -1031,11 +1033,10 @@
 
 /* ============== 设置区域 ============== */
 .settings-section {
-  margin: 30rpx 30rpx 0;
+  margin: 22rpx var(--page-gutter) 0;
   background: var(--paper);
   border: 1rpx solid rgba(216, 225, 227, 0.6);
   border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-sm);
   overflow: hidden;
 }
 

@@ -1,5 +1,6 @@
 import { getLocations, getDetail, getReviews, submitReview, withdrawReview, submitFactProposal, createLocation } from '../../../services/locations'
 import { formatDate } from '../../../utils/format'
+import { listPosts } from '../../../services/posts'
 import { authStore } from '../../../store/auth'
 import { campusStore } from '../../../store/campus'
 import { requireLogin } from '../../../utils/auth-guard'
@@ -9,11 +10,13 @@ import type {
   LocationReview,
 } from '../../../types'
 import { canWriteInCurrentSchool } from '../../../utils/campus-permission'
+import { ALL_LOCATIONS, LOCATION_CATEGORIES, LOCATION_CATEGORY_OPTIONS, type LocationCategory } from '../../../utils/location-categories'
+import { DEFAULT_SCHOOL_VIEW } from '../../../config/default-school'
 
-const DEFAULT_PICKER_LATITUDE = 31.483652
-const DEFAULT_PICKER_LONGITUDE = 120.27116
+const { lat: DEFAULT_PICKER_LATITUDE, lng: DEFAULT_PICKER_LONGITUDE } = DEFAULT_SCHOOL_VIEW
 const PICKER_MARKER_ICON = '/assets/map-marker-selected.svg'
-const LOCATION_TYPE_OPTIONS = ['教学楼', '食堂', '宿舍', '运动场', '服务点', '公共空间', '其他']
+const SUMMARY_CONFIDENCE: Record<string, string> = { high: '高', medium: '中等', low: '较低' }
+const SUMMARY_SOURCE_LABELS: Record<string, string> = { post: '帖子', review: '地点评价', fact: '已审核资料' }
 
 function buildPickerMarker(latitude: number, longitude: number): any {
   return {
@@ -51,13 +54,15 @@ Page({
     schoolName: '',
     mode: '' as string,
     searchKeyword: '',
+    categories: [ALL_LOCATIONS, ...LOCATION_CATEGORY_OPTIONS],
+    activeCategory: 'all' as LocationCategory | 'all',
     allLocations: [] as any[],
     // 列表
     locations: [] as any[],
     loading: false,
     error: '',
-    // 详情弹层
-    detailVisible: false,
+    // 详情页
+    detailPage: false,
     activeDetailId: 0,
     detail: null as any,
     detailLoading: false,
@@ -69,7 +74,7 @@ Page({
     createDescription: '',
     createLocationType: '',
     createLocationTypeIndex: 0,
-    createLocationTypeOptions: LOCATION_TYPE_OPTIONS,
+    createLocationTypeOptions: ['请选择分类', ...LOCATION_CATEGORY_OPTIONS.map(item => item.label)],
     createLatitude: '',
     createLongitude: '',
     createMapLatitude: DEFAULT_PICKER_LATITUDE,
@@ -124,7 +129,9 @@ Page({
     }
     ;(this as any)._locationRequestVersion = 0
     ;(this as any)._campusReady = false
-    this.setData({ mode: options?.mode || '' })
+    const locationId = Number(options?.id || options?.location)
+    const detailPage = Number.isInteger(locationId) && locationId > 0 && options?.mode !== 'select'
+    this.setData({ mode: options?.mode || '', detailPage })
     authStore.subscribe(state => {
       const schoolId = campusStore.getState().currentSchool?.id
       this.setData({
@@ -141,15 +148,15 @@ Page({
         campusVerified: canWriteInCurrentSchool(user, schoolId),
         canCreateLocation: canCreateLocationFor(user, schoolId),
       })
-      if ((this as any)._campusReady) {
+      if ((this as any)._campusReady && !this.data.detailPage) {
         const version = ((this as any)._locationRequestVersion || 0) + 1
         ;(this as any)._locationRequestVersion = version
         this.loadLocations(version)
       }
     })
     ;(this as any)._campusReady = true
-    if (options && options.id) {
-      this.openDetail(Number(options.id))
+    if (detailPage) {
+      void this.openDetail(locationId)
     }
     if (options?.mode === 'create') {
       setTimeout(() => this.openCreateForm(), 0)
@@ -157,6 +164,7 @@ Page({
   },
 
   async onShow() {
+    if (this.data.detailPage) return
     const version = ((this as any)._locationRequestVersion || 0) + 1
     ;(this as any)._locationRequestVersion = version
     this.loadLocations(version)
@@ -177,7 +185,7 @@ Page({
     try {
       const items = (await getLocations(schoolCode)).map(loc => this.normalizeLocation(loc))
       if (schoolCode !== campusStore.getState().schoolCode || requestVersion !== ((this as any)._locationRequestVersion || 0)) return
-      this.setData({ locations: items, allLocations: items, loading: false })
+      this.setData({ locations: this.filterLocations(items), allLocations: items, loading: false })
     } catch (e: any) {
       if (schoolCode === campusStore.getState().schoolCode && requestVersion === ((this as any)._locationRequestVersion || 0)) {
         this.setData({ loading: false, error: e.message || '加载地点失败' })
@@ -190,18 +198,32 @@ Page({
   },
 
   onKeywordInput(e: any) {
-    const keyword = String(e.detail.value || '').trim().toLowerCase()
-    const all = this.data.allLocations || []
-    const locations = !keyword ? all : all.filter((item: any) => [item.name, item.description, item.building, item.floor]
-      .filter(Boolean).some((value: any) => String(value).toLowerCase().includes(keyword)))
-    this.setData({ searchKeyword: e.detail.value || '', locations })
+    const searchKeyword = String(e.detail.value || '')
+    this.setData({ searchKeyword, locations: this.filterLocations(this.data.allLocations, searchKeyword) })
+  },
+
+  onCategoryTap(e: any) {
+    const activeCategory = e.currentTarget.dataset.category as LocationCategory | 'all'
+    this.setData({ activeCategory, locations: this.filterLocations(this.data.allLocations, this.data.searchKeyword, activeCategory) })
+  },
+
+  filterLocations(items: LocationItem[], searchKeyword = this.data.searchKeyword, category = this.data.activeCategory) {
+    const keyword = searchKeyword.trim().toLowerCase()
+    return items.filter(item => {
+      if (category !== 'all' && item.location_category !== category) return false
+      if (!keyword) return true
+      return [item.name, item.description, item.building, item.floor, LOCATION_CATEGORIES[item.location_category].label]
+        .some(value => value?.toLowerCase().includes(keyword))
+    })
   },
 
   normalizeLocation(loc: LocationItem): any {
     return {
       ...loc,
+      categoryLabel: LOCATION_CATEGORIES[loc.location_category].label,
+      categoryIcon: `location-${loc.location_category}`,
       starsText: formatStars(loc.avg_score || 0),
-      avgScoreText: (loc.avg_score || 0).toFixed(1),
+      avgScoreText: loc.rating_count ? (loc.avg_score || 0).toFixed(1) : '暂无评分',
     }
   },
 
@@ -253,7 +275,7 @@ Page({
     const index = Number(e.detail?.value)
     this.setData({
       createLocationTypeIndex: Number.isFinite(index) ? index : 0,
-      createLocationType: LOCATION_TYPE_OPTIONS[index] || '',
+      createLocationType: LOCATION_CATEGORY_OPTIONS[index - 1]?.label || '',
     })
   },
 
@@ -305,6 +327,7 @@ Page({
         latitude,
         longitude,
         description: normalizedDescription,
+        location_category: LOCATION_CATEGORY_OPTIONS[this.data.createLocationTypeIndex - 1]?.key,
       })
       const created = result.location
       this.setData({
@@ -324,7 +347,7 @@ Page({
       } else {
         wx.showToast({ title: result.message || '地点创建成功', icon: 'success' })
         await this.loadLocations()
-        if (created?.id) this.openDetail(created.id)
+        if (created?.id) this.goToLocationDetail(created.id)
       }
     } catch (e: any) {
       wx.showToast({ title: e.message || '新增地点失败', icon: 'none' })
@@ -333,7 +356,7 @@ Page({
     }
   },
 
-  // ============== 详情弹层 ==============
+  // ============== 详情页 ==============
   onCardTap(e: any) {
     const id = Number(e.currentTarget.dataset.id)
     if (this.data.mode === 'select') {
@@ -344,12 +367,29 @@ Page({
       }
       return
     }
-    if (id) this.openDetail(id)
+    if (id) this.goToLocationDetail(id)
+  },
+
+  goToLocationDetail(id: number) {
+    wx.navigateTo({ url: `/subpackages/pages/locations/locations?id=${id}` })
+  },
+
+  goToLocationMap() {
+    if (!this.data.activeDetailId) return
+    wx.setStorageSync('map_location_focus', {
+      id: this.data.activeDetailId,
+      schoolCode: campusStore.getState().schoolCode,
+    })
+    navigateToTab('/pages/map/map', { fail: () => wx.removeStorageSync('map_location_focus') })
+  },
+
+  onRelatedPostTap(e: any) {
+    const id = Number(e.currentTarget.dataset.id)
+    if (id) wx.navigateTo({ url: `/pages/post-detail/post-detail?id=${id}` })
   },
 
   async openDetail(id: number) {
     this.setData({
-      detailVisible: true,
       activeDetailId: id,
       detailLoading: true,
       detailError: '',
@@ -399,21 +439,35 @@ Page({
       detailNotice = '地点详细信息暂时不可用，当前展示基础资料。请稍后再试。'
     }
 
-    try {
-      const reviewsRes = await getReviews(id, { page: 1, page_size: 20 })
-      reviews = reviewsRes.items || []
-    } catch {
-      detailNotice = detailNotice || '评价明细暂时不可用，基础资料仍可查看。'
-    }
+    const [reviewsRes, postsRes] = await Promise.allSettled([
+      getReviews(id, { page: 1, page_size: 20 }),
+      listPosts({ location_id: id, page: 1, page_size: 5, status: 'published', sort: 'latest' }),
+    ])
+    if (reviewsRes.status === 'fulfilled') reviews = reviewsRes.value.items
+    else detailNotice = detailNotice || '评价明细暂时不可用。'
 
     if (this.data.activeDetailId !== id) return
     const myReview = detailRes.my_review
+    const summary = detailRes.summary
     this.setData({
       detail: {
         location: this.normalizeLocation(detailRes.location),
         facts: detailRes.facts || [],
-        summary: detailRes.summary || { status: 'insufficient', confidence_level: 'insufficient', claims: [], conflicts: [], source_count: 0, sources: [] },
+        summary: {
+          ...summary,
+          confidenceLabel: SUMMARY_CONFIDENCE[summary.confidence_level] || '',
+          generatedLabel: summary.generated_at ? formatDate(summary.generated_at) : '',
+          isStale: Boolean(summary.stale_at && Date.parse(summary.stale_at) <= Date.now()),
+          sources: summary.sources.map((source: { source_type: string; source_id: number; created_at?: string }) => ({
+            ...source,
+            key: `${source.source_type}:${source.source_id}`,
+            kind: SUMMARY_SOURCE_LABELS[source.source_type] || '来源',
+            dateLabel: source.created_at ? formatDate(source.created_at) : '',
+          })),
+        },
         reviews: reviews.map(r => this.normalizeReview(r)),
+        relatedPosts: postsRes.status === 'fulfilled' ? postsRes.value.items : [],
+        relatedPostsError: postsRes.status === 'rejected',
       },
       myReview,
       score: myReview ? myReview.score : (keepLoading ? this.data.score : 5),
@@ -422,10 +476,6 @@ Page({
       detailError: '',
       detailNotice,
     })
-  },
-
-  closeDetail() {
-    this.setData({ detailVisible: false, detail: null, myReview: null, activeDetailId: 0, detailNotice: '', proposalVisible: false })
   },
 
   retryDetail() {

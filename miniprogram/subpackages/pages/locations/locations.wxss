@@ -80,8 +80,7 @@
 
 /* 页面入场动画不能包住 fixed 弹层，否则 fixed 会以整页文档而非当前视口为定位基准。 */
 .locations-content {
-  padding: 24rpx 24rpx 0;
-  min-height: 100vh;
+  padding: 24rpx var(--page-gutter) 0;
   box-sizing: border-box;
 }
 
@@ -362,15 +361,14 @@
   transform: translateY(-1rpx);
 }
 
-.detail-panel {
-  width: 100%;
-  max-height: 88vh;
-  background: var(--paper);
-  border-radius: var(--radius-xl) var(--radius-xl) 0 0;
-  box-shadow: var(--shadow-lg);
+.location-detail {
+  padding: 24rpx var(--page-gutter) 0;
+}
+
+.location-detail-heading {
+  min-width: 0;
   display: flex;
   flex-direction: column;
-  animation: panelUp 260ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 @keyframes panelUp {
@@ -382,14 +380,8 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 28rpx 32rpx 20rpx;
-  border-bottom: 1rpx solid var(--ink-divider);
-}
-
-.panel-header-actions {
-  display: flex;
-  align-items: center;
-  gap: 16rpx;
+  gap: 18rpx;
+  padding: 8rpx 0 20rpx;
 }
 
 .panel-title {
@@ -416,10 +408,56 @@
   background: var(--paper-hover);
 }
 
-.panel-scroll {
-  max-height: 76vh;
-  padding: 8rpx 32rpx 60rpx;
-  box-sizing: border-box;
+.location-detail-heading .panel-title {
+  max-width: none;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  font-family: var(--font-display);
+  font-size: 42rpx;
+}
+
+.location-detail-body {
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+.location-filters {
+  margin-bottom: 18rpx;
+}
+
+.location-filter-row {
+  display: inline-flex;
+  gap: 10rpx;
+}
+
+.location-category-icon {
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  width: 48rpx;
+  height: 48rpx;
+  border-radius: var(--radius-sm);
+  background: var(--lake-light);
+}
+
+.location-related-post {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18rpx;
+  min-height: 76rpx;
+  padding: 12rpx 0;
+  border-top: 1rpx solid var(--ink-divider);
+}
+
+.summary-stale {
+  display: block;
+  color: var(--action-warm);
+  font-size: 22rpx;
+}
+
+.source-link {
+  color: var(--lake);
+  text-decoration: underline;
 }
 
 .create-mask {

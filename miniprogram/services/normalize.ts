@@ -1,3 +1,5 @@
+import { resolveLocationCategory } from '../utils/location-categories'
+import { DEFAULT_SCHOOL_CODE, DEFAULT_SCHOOL_VIEW } from '../config/default-school'
 import type {
   Comment,
   Category,
@@ -15,6 +17,7 @@ import type {
 import { resolveAvatar, resolveImageUrl } from './request'
 
 const SCHOOL_DEFAULTS: Record<string, { lat: number; lng: number; zoom: number }> = {
+  [DEFAULT_SCHOOL_CODE]: DEFAULT_SCHOOL_VIEW,
   jiangnan: { lat: 31.483652, lng: 120.27116, zoom: 16 },
   fudan: { lat: 31.298886, lng: 121.501843, zoom: 15 },
   zju: { lat: 30.30895, lng: 120.086, zoom: 15 },
@@ -25,9 +28,9 @@ function numberOr(value: unknown, fallback: number): number {
   return Number.isFinite(parsed) ? parsed : fallback
 }
 
-export function normalizeSchool(raw: any, fallbackCode = 'jiangnan'): School {
+export function normalizeSchool(raw: any, fallbackCode = DEFAULT_SCHOOL_CODE): School {
   const code = String(raw?.code || fallbackCode)
-  const defaults = SCHOOL_DEFAULTS[code] || SCHOOL_DEFAULTS.jiangnan
+  const defaults = SCHOOL_DEFAULTS[code] || DEFAULT_SCHOOL_VIEW
   return {
     id: numberOr(raw?.id, 0),
     code,
@@ -171,6 +174,7 @@ export function normalizeLocation(raw: any): LocationItem {
     school_id: numberOr(raw?.school_id, 0),
     name: String(raw?.name || ''),
     description: raw?.description,
+    location_category: resolveLocationCategory(raw?.location_category, raw?.description),
     latitude: numberOr(raw?.latitude, 0),
     longitude: numberOr(raw?.longitude, 0),
     floor: raw?.floor,

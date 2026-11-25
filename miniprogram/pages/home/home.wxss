@@ -6,16 +6,17 @@
 .home-page {
   min-height: 100vh;
   /* 背景继承 app.wxss 的 mist */
-  padding-bottom: 220rpx;
+  padding-bottom: calc(var(--nav-content-gap) + env(safe-area-inset-bottom));
 }
 
 /* === 顶部栏 === */
 .top-bar {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   background: var(--paper);
   border-bottom: 1rpx solid var(--ink-divider);
-  padding: 20rpx 30rpx;
+  padding: 16rpx var(--page-gutter);
   position: sticky;
   top: 0;
   z-index: 100;
@@ -23,39 +24,28 @@
 }
 
 .school-info {
-  flex: 1;
   min-width: 0;
-  display: flex;
-  align-items: center;
-  gap: 10rpx;
-}
-
-.school-text {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
+  padding: 0 14rpx;
+  background: var(--lake-light);
 }
 
 .school-name {
   font-family: var(--font-display);
-  font-size: 34rpx;
+  font-size: 30rpx;
   font-weight: 800;
   color: var(--lake);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  letter-spacing: 1rpx;
   line-height: 1.2;
 }
 
-.school-slogan {
-  font-size: 20rpx;
-  color: var(--muted);
-  letter-spacing: 1rpx;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  margin-top: 2rpx;
+.publish-entry {
+  flex-shrink: 0;
+  padding: 0 17rpx;
+  background: var(--action-warm);
+  border-color: var(--action-warm);
+  color: #fff;
 }
 
 /* === 分类 Tab === */
@@ -65,7 +55,7 @@
   padding: 0 20rpx;
   border-bottom: 1rpx solid var(--ink-divider);
   position: sticky;
-  top: 105rpx;
+  top: 95rpx;
   z-index: 99;
 }
 
@@ -85,57 +75,6 @@
   font-weight: 600;
 }
 
-/* === 校园地点入口 === */
-.locations-entry {
-  display: flex;
-  align-items: center;
-  gap: 16rpx;
-  margin: 20rpx 24rpx 0;
-  padding: 20rpx 24rpx;
-  background: var(--paper);
-  border: 1rpx solid rgba(216, 225, 227, 0.6);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-sm);
-  transition: all 0.2s;
-}
-
-.locations-entry-hover {
-  border-color: rgba(23, 77, 94, 0.4);
-  transform: translateY(-2rpx);
-  box-shadow: var(--shadow);
-}
-
-.locations-entry-icon {
-  width: 72rpx;
-  height: 72rpx;
-  border-radius: var(--radius-md);
-  background: var(--lake);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  box-shadow: var(--shadow-lake);
-  flex-shrink: 0;
-}
-
-.locations-entry-text {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-}
-
-.locations-entry-title {
-  font-size: 30rpx;
-  font-weight: 600;
-  color: var(--ink);
-}
-
-.locations-entry-sub {
-  font-size: 22rpx;
-  color: var(--muted);
-  margin-top: 2rpx;
-}
-
 /* === 内容概要 === */
 .content-summary {
   display: flex;
@@ -149,7 +88,7 @@
 
 /* === 帖子列表 === */
 .post-list {
-  padding: 24rpx;
+  padding: 18rpx var(--page-gutter);
 }
 
 /* === 推荐区块标题 === */
@@ -171,12 +110,11 @@
 
 /* === 推荐区与普通信息流分层 === */
 .recommendation-section {
-  margin: 20rpx 24rpx 0;
-  padding: 22rpx 20rpx 18rpx;
+  margin: 16rpx var(--page-gutter) 0;
+  padding: 16rpx 20rpx;
   background: var(--paper);
   border: 1rpx solid rgba(47, 127, 143, 0.28);
   border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-sm);
 }
 
 .section-heading,
@@ -317,12 +255,11 @@
 
 /* === 校园热榜：横向滚动卡片 === */
 .hot-section {
-  margin: 20rpx 24rpx 0;
-  padding: 20rpx 0 18rpx;
+  margin: 18rpx var(--page-gutter) 0;
+  padding: 16rpx 0 14rpx;
   border-radius: var(--radius-lg);
-  background: linear-gradient(135deg, rgba(255, 244, 234, 0.98), rgba(250, 252, 251, 0.92));
+  background: var(--paper-alt);
   border: 1rpx solid rgba(204, 95, 48, 0.2);
-  box-shadow: 0 6rpx 22rpx rgba(204, 95, 48, 0.08);
   overflow: hidden;
 }
 
@@ -360,8 +297,6 @@
   color: #fff;
   font-size: 24rpx;
   font-weight: 700;
-  transform: rotate(-6deg);
-  box-shadow: var(--shadow-lamp);
 }
 
 .hot-title {
@@ -514,7 +449,22 @@
 }
 
 .feed-heading {
-  padding: 0 30rpx 12rpx;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12rpx;
+  padding: 0 var(--page-gutter) 12rpx;
+}
+
+.feed-sort {
+  display: flex;
+  gap: 8rpx;
+}
+
+.feed-retry {
+  padding: 20rpx var(--page-gutter);
+  color: var(--lake);
+  text-align: center;
 }
 
 .feed-title {

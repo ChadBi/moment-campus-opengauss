@@ -1,4 +1,5 @@
 import { API_HOST, BASE_URL, IMAGE_HOST } from '../config/env'
+import { DEFAULT_SCHOOL_CODE } from '../config/default-school'
 
 const REQUEST_TIMEOUT = 15000
 
@@ -98,7 +99,7 @@ export function resolveAvatar(url: string | undefined): string {
 }
 
 function getSchoolCode(): string {
-  return wx.getStorageSync('school_code') || 'jiangnan'
+  return wx.getStorageSync('school_code') || DEFAULT_SCHOOL_CODE
 }
 
 async function refreshToken(): Promise<string | null> {

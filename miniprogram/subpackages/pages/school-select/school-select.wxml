@@ -1,8 +1,6 @@
 <view class="school-page">
   <view class="page-header">
-    <view class="page-kicker"><view class="kicker-dot"></view><text>{{schools.length}} 所学校可选</text></view>
     <text class="page-title">{{mode === 'switch' ? '切换当前学校' : '选择你的学校'}}</text>
-    <text class="page-subtitle">选择你的校园空间，内容会随学校独立呈现</text>
   </view>
 
   <view class="search-bar {{loading ? 'search-bar-disabled' : ''}}">
@@ -27,11 +25,13 @@
     <skeleton variant="list-item" />
   </view>
 
+  <view wx:elif="{{loadError}}" class="empty-result-wrap">
+    <empty-state icon="alert-circle" title="学校列表加载失败" hint="{{loadError}}" action-text="重试" bind:action="loadSchools" />
+  </view>
   <block wx:else>
     <view class="result-meta">
       <text wx:if="{{searchQuery}}">找到 {{filteredSchools.length}} 所学校</text>
-      <text wx:else>当前学校会显示在首页顶部</text>
-      <text wx:if="{{selectedName}}" class="selected-meta">已选 {{selectedName}}</text>
+      <text wx:else>{{schools.length}} 所学校 · 按学校代码排序</text>
     </view>
     <view class="school-list">
       <view
@@ -59,6 +59,7 @@
               <icon name="check-circle" size="32rpx" color="#ffffff" />
             </view>
           </view>
+          <text class="school-code">{{item.code}}</text>
           <view wx:if="{{item.description}}" class="school-desc">
             <text>{{item.description}}</text>
           </view>
@@ -81,18 +82,19 @@
   </block>
 
   <!-- 底部确认栏 -->
-  <view class="bottom-bar">
+  <view wx:if="{{!loading && !loadError}}" class="bottom-bar">
     <view wx:if="{{selectedName}}" class="bottom-selection">
       <view class="selection-mark"><icon name="check" size="22rpx" color="#ffffff" /></view>
-      <text>当前选择：{{selectedName}}</text>
+      <text>{{selectedCode === currentCode ? '当前学校' : '切换至'}} · {{selectedName}}</text>
     </view>
+    <text wx:if="{{readOnlySelection && selectedCode !== currentCode}}" class="selection-note">切换后可浏览该校内容。回到注册学校后可继续发布和互动。</text>
     <view
       class="confirm-btn {{(!selectedId || submitting) ? 'confirm-btn-disabled' : ''}}"
       bindtap="onConfirm"
       hover-class="{{(!selectedId || submitting) ? '' : 'confirm-btn-hover'}}"
       hover-stay-time="120">
       <text wx:if="{{submitting}}">切换中...</text>
-      <text wx:else>确认选择</text>
+      <text wx:else>{{selectedCode === currentCode ? '返回' : '确认切换'}}</text>
     </view>
   </view>
 </view>

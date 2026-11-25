@@ -12,7 +12,7 @@ import { canWriteInCurrentSchool } from '../../utils/campus-permission'
 const DRAFT_KEY_PREFIX = 'publish_draft'
 
 function getDraftKey(): string {
-  const schoolCode = campusStore.getState().schoolCode || 'jiangnan'
+  const schoolCode = campusStore.getState().schoolCode
   const userId = authStore.getState().user?.id || 'guest'
   return `${DRAFT_KEY_PREFIX}:${schoolCode}:${userId}`
 }

@@ -1,7 +1,6 @@
 <view class="detail-page">
   <!-- 加载中：骨架屏（对齐 Web 端卡片结构） -->
   <view wx:if="{{loading && !post}}" class="loading-skeleton">
-    <skeleton variant="block" height="520rpx" />
     <view class="sk-content-wrap">
       <skeleton variant="post-card" />
     </view>
@@ -13,37 +12,16 @@
     </view>
   </view>
 
-  <block wx:if="{{post}}">
-    <!-- 图片轮播 -->
-    <view wx:if="{{images.length > 0}}" class="swiper-wrap">
-      <swiper
-        class="swiper"
-        indicator-dots="{{images.length > 1}}"
-        autoplay="{{false}}"
-        circular="{{images.length > 1}}"
-        current="{{swiperCurrent}}"
-        bindchange="onSwiperChange"
-      >
-        <swiper-item wx:for="{{images}}" wx:key="image_url">
-          <image
-            class="swiper-image"
-            src="{{item.image_url}}"
-            mode="aspectFill"
-            data-url="{{item.image_url}}"
-            bindtap="onPreviewImage"
-          />
-        </swiper-item>
-      </swiper>
-      <view wx:if="{{images.length > 1}}" class="swiper-count">
-        <text>{{swiperCurrent + 1}} / {{images.length}}</text>
-      </view>
-    </view>
+  <view wx:if="{{loadError && !post && !loading}}" class="post-load-error">
+    <empty-state icon="alert-circle" title="无法加载帖子" hint="{{loadError}}" action-text="重试" bind:action="loadAll" />
+  </view>
 
+  <block wx:if="{{post}}">
     <!-- 标题 + 状态 -->
     <view class="content-card">
       <view class="title-row">
         <text class="post-title">{{post.title}}</text>
-        <text class="post-status status-{{post.status}}">{{post.status}}</text>
+        <text wx:if="{{post.status_label}}" class="post-status status-{{post.status}}">{{post.status_label}}</text>
       </view>
 
       <!-- 作者信息 -->
@@ -65,15 +43,11 @@
         </view>
       </view>
 
-      <!-- 正文 -->
-      <view class="post-content">
-        <text>{{post.content}}</text>
-      </view>
-
       <!-- 位置信息 -->
-      <view wx:if="{{post.location_name}}" class="location-row">
+      <view wx:if="{{post.location_name}}" class="location-row" bindtap="goToLocation">
         <icon name="map-pin" size="32rpx" color="#174d5e" />
         <text class="loc-text">{{post.location_name}}</text>
+        <icon wx:if="{{post.location_id}}" name="chevron-right" size="27rpx" color="#174d5e" />
       </view>
 
       <!-- 联系方式（仅登录可见，后端对游客返回 null） -->
@@ -110,6 +84,36 @@
           color="#cc5f30"
         />
         <text class="countdown-text">{{remainingTime}}</text>
+      </view>
+
+      <!-- 正文 -->
+      <view class="post-content">
+        <text>{{post.content}}</text>
+      </view>
+
+      <!-- 图片轮播 -->
+      <view wx:if="{{images.length > 0}}" class="swiper-wrap">
+        <swiper
+          class="swiper"
+          indicator-dots="{{images.length > 1}}"
+          autoplay="{{false}}"
+          circular="{{images.length > 1}}"
+          current="{{swiperCurrent}}"
+          bindchange="onSwiperChange"
+        >
+          <swiper-item wx:for="{{images}}" wx:key="image_url">
+            <image
+              class="swiper-image"
+              src="{{item.image_url}}"
+              mode="aspectFit"
+              data-url="{{item.image_url}}"
+              bindtap="onPreviewImage"
+            />
+          </swiper-item>
+        </swiper>
+        <view wx:if="{{images.length > 1}}" class="swiper-count">
+          <text>{{swiperCurrent + 1}} / {{images.length}}</text>
+        </view>
       </view>
 
       <!-- 浏览数 -->
@@ -150,7 +154,7 @@
           <icon name="shield" size="36rpx" color="#174d5e" />
           <text>协同验证</text>
         </view>
-        <text class="validity-badge validity-{{validityStatus}}">{{validityStatus}}</text>
+        <text wx:if="{{validityLabel}}" class="validity-badge validity-{{validityStatus}}">{{validityLabel}}</text>
       </view>
       <view class="validation-stats">
         <view class="stat-block confirm">

@@ -42,8 +42,11 @@ page {
   --shadow-sm: 0 4rpx 16rpx rgba(21, 38, 41, 0.06);
   --shadow: 0 8rpx 32rpx rgba(21, 38, 41, 0.06), 0 2rpx 6rpx rgba(21, 38, 41, 0.04);
   --shadow-lg: 0 16rpx 56rpx rgba(21, 38, 41, 0.10), 0 4rpx 12rpx rgba(21, 38, 41, 0.05);
-  --shadow-lamp: 0 12rpx 32rpx rgba(230, 115, 64, 0.22);
-  --shadow-lake: 0 12rpx 36rpx rgba(23, 77, 94, 0.18);
+  --shadow-lamp: 0 3rpx 10rpx rgba(230, 115, 64, 0.12);
+  --shadow-lake: 0 3rpx 10rpx rgba(23, 77, 94, 0.10);
+  --page-gutter: 28rpx;
+  --nav-content-gap: 152rpx;
+  --action-warm: #a9471d;
 
   /* === 圆角 === */
   --radius-sm: 12rpx;
@@ -58,8 +61,6 @@ page {
 
   /* === 基础设置 === */
   background: var(--mist);
-  background-image: radial-gradient(rgba(23, 77, 94, 0.04) 0.5px, transparent 0.5px);
-  background-size: 16rpx 16rpx;
   font-family: var(--font-body);
   color: var(--ink);
   font-size: 28rpx;
@@ -72,6 +73,42 @@ view, text {
 
 image {
   display: block;
+}
+
+.campus-chip {
+  display: inline-flex;
+  min-height: 62rpx;
+  align-items: center;
+  justify-content: center;
+  gap: 7rpx;
+  padding: 0 15rpx;
+  border: 1rpx solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--paper);
+  color: var(--ink-2);
+  font-size: 24rpx;
+  line-height: 1.25;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.campus-chip-active {
+  background: var(--lake);
+  border-color: var(--lake);
+  color: #fff;
+}
+
+.campus-pressed {
+  opacity: 0.79;
+}
+
+.campus-page-heading {
+  padding: 24rpx var(--page-gutter) 12rpx;
+  color: var(--lake);
+  font-family: var(--font-display);
+  font-size: 40rpx;
+  font-weight: 800;
+  line-height: 1.3;
 }
 
 /* ============================================================

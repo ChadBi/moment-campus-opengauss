@@ -1,10 +1,11 @@
-import { formatDate, formatCount } from '../../utils/format'
+import { formatCount } from '../../utils/format'
 import { authStore } from '../../store/auth'
 import { campusStore } from '../../store/campus'
 import { cachedFetch } from '../../utils/cache'
 import { getRecommendations } from '../../services/schools'
 import { listCategories, listHotPosts, listPosts } from '../../services/posts'
 import { navigateToTab, syncTabBarForPage } from '../../utils/tab-navigation'
+import { requireLogin } from '../../utils/auth-guard'
 import type { Category, Post } from '../../types'
 
 const HOME_REFRESH_INTERVAL_MS = 60 * 1000
@@ -15,6 +16,7 @@ Page({
     schoolName: '加载中...',
     categories: [{ id: 0, name: '全部' }] as Array<{ id: number; name: string }>,
     activeCategoryId: 0,
+    sort: 'latest' as 'latest' | 'hottest',
     recommendations: [] as Post[],
     featuredRecommendation: null as Post | null,
     recommendationMode: null as any,
@@ -26,28 +28,29 @@ Page({
     posts: [] as Post[],
     loading: false,
     loadingMore: false,
+    feedError: '',
     page: 1,
     pageSize: 20,
     hasMore: true,
     totalPosts: 0,
     formattedTotal: '0',
-    formattedRefreshTime: '',
     homeLoaded: false,
     lastRefreshAt: 0,
   },
 
   onLoad() {
     syncTabBarForPage(0)
-    authStore.subscribe(state => {
+    ;(this as any)._unsubscribeAuth = authStore.subscribe(state => {
       this.setData({ isLoggedIn: state.isLoggedIn })
     })
-    campusStore.subscribe(state => {
+    ;(this as any)._unsubscribeCampus = campusStore.subscribe(state => {
       const previousSchoolCode = (this as any)._homeSchoolCode as string | undefined
       ;(this as any)._homeSchoolCode = state.schoolCode
       this.setData({
         schoolName: (state.currentSchool && state.currentSchool.name) || state.schoolCode || '此刻校园',
       })
       if (previousSchoolCode && previousSchoolCode !== state.schoolCode) {
+        ;(this as any)._feedRequest = ((this as any)._feedRequest || 0) + 1
         this.setData({
           activeCategoryId: 0,
           categories: [{ id: 0, name: '全部' }],
@@ -57,15 +60,24 @@ Page({
           posts: [],
           totalPosts: 0,
           formattedTotal: '0',
+          loading: false,
+          loadingMore: false,
+          feedError: '',
           homeLoaded: false,
           lastRefreshAt: 0,
           page: 1,
           hasMore: true,
         })
         void this.loadCategories()
+        void this.refreshHome()
       }
     })
     this.loadCategories()
+  },
+
+  onUnload() {
+    ;(this as any)._unsubscribeAuth?.()
+    ;(this as any)._unsubscribeCampus?.()
   },
 
   onShow() {
@@ -86,6 +98,7 @@ Page({
         () => listCategories(),
         { schoolCode },
       )
+      if (schoolCode !== campusStore.getState().schoolCode) return
       this.setData({
         categories: [{ id: 0, name: '全部' }, ...cats.filter(item => item.is_active !== false)],
       })
@@ -96,59 +109,70 @@ Page({
 
   async refreshHome() {
     // 保留旧列表到新数据返回，避免从帖子详情返回时先白屏再重绘。
-    this.setData({ page: 1, hasMore: true })
+    const schoolCode = campusStore.getState().schoolCode
     await Promise.all([
       this.loadRecommendations(),
       this.loadHotPosts(),
       this.loadFeed(true),
     ])
-    this.setData({ homeLoaded: true, lastRefreshAt: Date.now() })
+    if (schoolCode === campusStore.getState().schoolCode) {
+      this.setData({ homeLoaded: true, lastRefreshAt: Date.now() })
+    }
   },
 
   async loadRecommendations() {
+    const schoolCode = campusStore.getState().schoolCode
     this.setData({ recommendationLoading: true, recommendationError: false })
     try {
       const result = await getRecommendations({ page: 1, page_size: 5 })
+      if (schoolCode !== campusStore.getState().schoolCode) return
       this.setData({
         recommendations: result.items,
         featuredRecommendation: result.items[0] || null,
         recommendationMode: result.mode || null,
       })
     } catch (e) {
+      if (schoolCode !== campusStore.getState().schoolCode) return
       console.error('加载推荐失败', e)
       this.setData({ recommendations: [], featuredRecommendation: null, recommendationMode: null, recommendationError: true })
     } finally {
-      this.setData({ recommendationLoading: false })
+      if (schoolCode === campusStore.getState().schoolCode) this.setData({ recommendationLoading: false })
     }
   },
 
   async loadHotPosts() {
+    const schoolCode = campusStore.getState().schoolCode
     this.setData({ hotLoading: true, hotError: false })
     try {
       const result = await listHotPosts(7, 10)
+      if (schoolCode !== campusStore.getState().schoolCode) return
       this.setData({ hotPosts: result.items })
     } catch (e) {
+      if (schoolCode !== campusStore.getState().schoolCode) return
       console.error('加载校园热榜失败', e)
       this.setData({ hotPosts: [], hotError: true })
     } finally {
-      this.setData({ hotLoading: false })
+      if (schoolCode === campusStore.getState().schoolCode) this.setData({ hotLoading: false })
     }
   },
 
   async loadFeed(reset = false) {
-    if (this.data.loading || this.data.loadingMore) return
+    if (!reset && (this.data.loading || this.data.loadingMore)) return
+    const requestVersion = ((this as any)._feedRequest || 0) + 1
+    ;(this as any)._feedRequest = requestVersion
     const requestPage = reset ? 1 : this.data.page
     const isFirstPage = requestPage === 1
-    this.setData({ loading: isFirstPage, loadingMore: !isFirstPage })
+    this.setData({ loading: isFirstPage, loadingMore: !isFirstPage, feedError: '' })
     try {
-      const { activeCategoryId, pageSize } = this.data
+      const { activeCategoryId, pageSize, sort } = this.data
       const result = await listPosts({
         page: requestPage,
         page_size: pageSize,
         category_id: activeCategoryId > 0 ? activeCategoryId : undefined,
         status: 'published',
-        sort: 'latest',
+        sort,
       })
+      if (requestVersion !== (this as any)._feedRequest) return
       const total = result.total || ((reset ? 0 : this.data.posts.length) + result.items.length)
       this.setData({
         posts: [...(reset ? [] : this.data.posts), ...result.items],
@@ -156,12 +180,13 @@ Page({
         page: requestPage + 1,
         totalPosts: total,
         formattedTotal: formatCount(total),
-        formattedRefreshTime: formatDate(new Date()),
       })
     } catch (e: any) {
-      wx.showToast({ title: e.message || '信息流加载失败', icon: 'none' })
+      if (requestVersion === (this as any)._feedRequest) {
+        this.setData({ feedError: e.message || '帖子加载失败' })
+      }
     } finally {
-      this.setData({ loading: false, loadingMore: false })
+      if (requestVersion === (this as any)._feedRequest) this.setData({ loading: false, loadingMore: false })
     }
   },
 
@@ -176,8 +201,19 @@ Page({
   onCategoryTap(e: any) {
     const id = Number(e.currentTarget.dataset.id)
     if (id === this.data.activeCategoryId) return
-    this.setData({ activeCategoryId: id, page: 1, hasMore: true, posts: [] })
-    void this.loadFeed()
+    this.setData({ activeCategoryId: id, page: 1, hasMore: true, posts: [], totalPosts: 0 })
+    void this.loadFeed(true)
+  },
+
+  onSortTap(e: any) {
+    const sort = e.currentTarget.dataset.sort as 'latest' | 'hottest'
+    if (sort === this.data.sort) return
+    this.setData({ sort, page: 1, hasMore: true, posts: [], totalPosts: 0 })
+    void this.loadFeed(true)
+  },
+
+  retryFeed() {
+    void this.loadFeed(this.data.page === 1)
   },
 
   onPullDownRefresh() {
@@ -228,12 +264,12 @@ Page({
     navigateToTab('/pages/map/map')
   },
 
-  goToLocations() {
-    wx.navigateTo({ url: '/subpackages/pages/locations/locations' })
+  goToSchoolSelect() {
+    wx.navigateTo({ url: '/subpackages/pages/school-select/school-select?mode=switch' })
   },
 
   goToPublish() {
-    navigateToTab('/pages/publish/publish')
+    if (requireLogin('登录后即可发布帖子')) navigateToTab('/pages/publish/publish')
   },
 
   goToProfile() {

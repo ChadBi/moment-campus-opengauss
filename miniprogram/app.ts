@@ -55,7 +55,7 @@ App({
       // 用 schools/current 接口，自动带上 X-School-Code 头
       const res: any = await http.get('/schools/current')
       const school = (res && res.school) || res
-      if (school) {
+      if (school && campusStore.getState().schoolCode === code) {
         campusStore.setSchool(school)
       }
     } catch (e) {

@@ -6,18 +6,18 @@
       <view class="custom-nav-back" bindtap="onBackTap" hover-class="custom-nav-back-hover" hover-stay-time="120">
         <icon name="chevron-left" size="36rpx" color="#152629" />
       </view>
-      <text class="custom-nav-title">校园地点</text>
+      <text class="custom-nav-title">{{detailPage ? '地点详情' : '校园地点'}}</text>
       <view class="custom-nav-placeholder"></view>
     </view>
     <view class="custom-nav-shadow"></view>
   </view>
 
-  <view class="locations-content page-fade-in">
+  <view wx:if="{{!detailPage}}" class="locations-content">
     <!-- 顶部标题 -->
     <view class="page-header">
       <view class="header-text">
         <text class="page-title">校园地点</text>
-        <text class="page-subtitle">全部校园设施 · 打印店 · 食堂 · 图书馆，看评分做选择</text>
+        <text class="page-subtitle">{{schoolName}}</text>
       </view>
       <view wx:if="{{mode !== 'select'}}" class="add-location-btn" bindtap="openCreateForm" hover-class="add-location-btn-hover" hover-stay-time="120">
         <text>新增地点</text>
@@ -29,6 +29,14 @@
       <icon name="search" size="30rpx" color="#174d5e" />
       <input class="location-search-input" value="{{searchKeyword}}" bindinput="onKeywordInput" placeholder="搜索地点名称、描述或场所类型" placeholder-class="location-search-ph" confirm-type="search" />
     </view>
+    <scroll-view class="location-filters" scroll-x enhanced show-scrollbar="{{false}}">
+      <view class="location-filter-row">
+        <view wx:for="{{categories}}" wx:key="key" class="campus-chip {{activeCategory === item.key ? 'campus-chip-active' : ''}}" data-category="{{item.key}}" bindtap="onCategoryTap" hover-class="campus-pressed" role="button" aria-pressed="{{activeCategory === item.key}}">
+          <icon name="{{item.icon}}" size="26rpx" color="{{activeCategory === item.key ? '#ffffff' : '#3d5458'}}" />
+          <text>{{item.label}}</text>
+        </view>
+      </view>
+    </scroll-view>
 
     <!-- 列表状态区 -->
     <view class="list-area">
@@ -57,7 +65,7 @@
 
       <!-- 空态 -->
       <block wx:elif="{{locations.length === 0}}">
-        <empty-state icon="map-pin" title="暂无地点" hint="稍后再来看看校园设施" />
+        <empty-state icon="map-pin" title="{{searchKeyword || activeCategory !== 'all' ? '没有匹配的地点' : '暂无地点'}}" hint="{{searchKeyword || activeCategory !== 'all' ? '试试其他分类或搜索词' : '当前学校暂无可浏览的地点'}}" />
       </block>
 
       <!-- 地点卡片列表 -->
@@ -73,6 +81,7 @@
         >
           <view class="loc-card-top">
             <view class="loc-name-wrap">
+              <view class="location-category-icon"><icon name="{{item.categoryIcon}}" size="30rpx" color="#174d5e" /></view>
               <text class="loc-name">{{item.name}}</text>
               <text wx:if="{{item.is_verified}}" class="verified-badge">官方核验</text>
             </view>
@@ -80,11 +89,11 @@
           <text wx:if="{{item.description}}" class="loc-desc text-ellipsis">{{item.description}}</text>
           <view class="loc-card-bottom">
             <view class="loc-rating">
-              <text class="stars">{{item.starsText}}</text>
+              <text wx:if="{{item.rating_count}}" class="stars">{{item.starsText}}</text>
               <text class="score-number">{{item.avgScoreText}}</text>
               <text class="rating-count">{{item.rating_count}} 人评</text>
             </view>
-            <text class="review-count">{{item.review_count}} 条评价</text>
+            <text class="review-count">{{item.categoryLabel}} · {{item.review_count}} 条评价</text>
           </view>
         </view>
       </block>
@@ -142,19 +151,19 @@
     </view>
   </view>
 
-  <!-- ============ 详情弹层 ============ -->
-  <view wx:if="{{detailVisible}}" class="popup-mask" bindtap="closeDetail">
-    <view class="detail-panel" catchtap="noop">
+  <!-- ============ 详情页 ============ -->
+  <view wx:if="{{detailPage}}" class="location-detail">
       <view class="panel-header">
-        <text class="panel-title">{{detail && detail.location.name || '地点详情'}}</text>
-        <view class="panel-header-actions">
-          <view class="panel-close" bindtap="closeDetail" hover-class="panel-close-hover" hover-stay-time="120">
-            <icon name="x" size="32rpx" color="#6a7d81" />
-          </view>
+        <view class="location-detail-heading">
+          <text class="panel-title">{{detail && detail.location.name || '地点详情'}}</text>
+          <text wx:if="{{detail}}" class="page-subtitle">{{schoolName}} · {{detail.location.categoryLabel}}</text>
+        </view>
+        <view wx:if="{{detail}}" class="campus-chip" bindtap="goToLocationMap" hover-class="campus-pressed" role="button">
+          <icon name="map-pin" size="28rpx" color="#174d5e" /><text>地图定位</text>
         </view>
       </view>
 
-      <scroll-view scroll-y class="panel-scroll">
+      <view class="location-detail-body">
         <view wx:if="{{detailNotice}}" class="detail-notice">
           <icon name="info" size="28rpx" color="#a36b22" />
           <text>{{detailNotice}}</text>
@@ -202,11 +211,12 @@
           <view class="knowledge-card summary-card">
             <view class="knowledge-title-row">
               <text class="section-title">AI「此刻摘要」</text>
-              <text wx:if="{{detail.summary.confidence_level !== 'insufficient'}}" class="summary-confidence">{{detail.summary.confidence_level}}</text>
+              <text wx:if="{{detail.summary.confidenceLabel}}" class="summary-confidence">可信度 {{detail.summary.confidenceLabel}}</text>
             </view>
             <text wx:if="{{detail.summary.summary_text}}" class="summary-text">{{detail.summary.summary_text}}</text>
-            <text wx:else class="knowledge-empty">暂无足够近期信息，暂不生成具体结论。</text>
-            <text wx:if="{{detail.summary.source_count}}" class="knowledge-note summary-source-count">{{detail.summary.source_count}} 条来源 · 管理员已审核</text>
+            <text wx:else class="knowledge-empty">暂无已发布的摘要。</text>
+            <text wx:if="{{detail.summary.source_count}}" class="knowledge-note summary-source-count">{{detail.summary.generatedLabel ? '整理于 ' + detail.summary.generatedLabel + ' · ' : ''}}{{detail.summary.source_count}} 条来源</text>
+            <text wx:if="{{detail.summary.isStale}}" class="summary-stale">摘要待更新</text>
             <view wx:if="{{detail.summary.claims.length}}" class="claims-list">
               <view wx:for="{{detail.summary.claims}}" wx:key="claim_id" class="claim-row">
                 <text class="claim-text">{{item.text}}</text>
@@ -215,10 +225,11 @@
             </view>
             <view wx:if="{{detail.summary.sources.length}}" class="summary-sources">
               <text class="knowledge-note">来源卡片</text>
-              <view wx:for="{{detail.summary.sources}}" wx:key="source_id" class="source-card">
-                <text class="source-title">{{item.title || item.source_type}}</text>
+              <view wx:for="{{detail.summary.sources}}" wx:key="key" class="source-card">
+                <text wx:if="{{item.source_type === 'post'}}" class="source-title source-link" data-id="{{item.source_id}}" bindtap="onRelatedPostTap" role="button">{{item.title || item.author_name || item.kind}}</text>
+                <text wx:else class="source-title">{{item.title || item.author_name || item.kind}}</text>
                 <text wx:if="{{item.snippet}}" class="source-snippet">{{item.snippet}}</text>
-                <text class="knowledge-note">{{item.author_name || '校园用户'}} · {{item.created_at}}</text>
+                <text class="knowledge-note">{{item.kind}}{{item.dateLabel ? ' · ' + item.dateLabel : ''}}</text>
               </view>
             </view>
             <view wx:if="{{detail.summary.conflicts.length}}" class="conflict-box">
@@ -230,7 +241,7 @@
           <!-- 评分汇总 -->
           <view class="summary">
             <view class="summary-top">
-              <text class="stars-lg">{{detail.location.starsText}}</text>
+              <text wx:if="{{detail.location.rating_count}}" class="stars-lg">{{detail.location.starsText}}</text>
               <text class="score-lg">{{detail.location.avgScoreText}}</text>
             </view>
             <text class="summary-meta">{{detail.location.rating_count}} 人评分 · {{detail.location.review_count}} 条评价</text>
@@ -324,9 +335,17 @@
             </block>
           </view>
 
+          <view class="knowledge-card location-related-posts">
+            <text class="section-title">相关帖子</text>
+            <text wx:if="{{detail.relatedPostsError}}" class="knowledge-note">相关帖子暂时无法加载</text>
+            <text wx:elif="{{!detail.relatedPosts.length}}" class="knowledge-note">这里暂时没有公开帖子</text>
+            <view wx:for="{{detail.relatedPosts}}" wx:key="id" class="location-related-post" data-id="{{item.id}}" bindtap="onRelatedPostTap" hover-class="campus-pressed" role="button">
+              <text>{{item.title}}</text>
+              <icon name="chevron-right" size="27rpx" color="#6a7d81" />
+            </view>
+          </view>
         </block>
-      </scroll-view>
-    </view>
+      </view>
   </view>
 
   <!-- ============ 地点资料编辑弹层 ============ -->

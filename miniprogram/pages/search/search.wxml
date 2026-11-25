@@ -1,4 +1,15 @@
 <view class="search-page">
+  <view class="campus-page-heading">搜索</view>
+  <view class="mode-tabs" aria-label="搜索模式">
+    <view class="campus-chip {{mode === 'normal' ? 'campus-chip-active' : ''}}" data-mode="normal" bindtap="onModeSwitch" role="button" aria-pressed="{{mode === 'normal'}}">
+      <icon name="search" size="25rpx" color="{{mode === 'normal' ? '#ffffff' : '#3d5458'}}" />
+      <text>普通搜索</text>
+    </view>
+    <view class="campus-chip {{mode === 'ai' ? 'campus-chip-active' : ''}}" data-mode="ai" bindtap="onModeSwitch" role="button" aria-pressed="{{mode === 'ai'}}">
+      <icon name="sparkles" size="25rpx" color="{{mode === 'ai' ? '#ffffff' : '#3d5458'}}" />
+      <text>AI 搜索</text>
+    </view>
+  </view>
   <!-- ============== 顶部搜索框（对齐 Web SearchPage: icon 搜索框 + lake 按钮） ============== -->
   <view class="search-header">
     <view class="search-input-wrap">
@@ -6,7 +17,7 @@
       <input
         class="search-input"
         type="text"
-        placeholder="{{mode === 'ai' ? '用自然语言描述你想找的内容…' : '搜索关键词…'}}"
+        placeholder="{{mode === 'ai' ? '描述你想找的内容' : '搜索帖子或地点'}}"
         placeholder-class="ph"
         value="{{keyword}}"
         confirm-type="search"
@@ -19,17 +30,6 @@
     </view>
     <view class="search-btn {{searching ? 'disabled' : ''}}" bindtap="onSearch" hover-class="search-btn-hover" hover-stay-time="120">
       <text>{{searching ? '搜索中' : '搜索'}}</text>
-    </view>
-  </view>
-
-  <!-- ============== 模式切换 Tab（对齐 Web: active 用 lake 背景 + 白字） ============== -->
-  <view class="mode-tabs">
-    <view class="mode-tab {{mode === 'normal' ? 'active' : ''}}" data-mode="normal" bindtap="onModeSwitch">
-      <text>普通搜索</text>
-    </view>
-    <view class="mode-tab {{mode === 'ai' ? 'active' : ''}}" data-mode="ai" bindtap="onModeSwitch">
-      <icon name="sparkles" size="24rpx" color="{{mode === 'ai' ? '#ffffff' : '#6a7d81'}}" />
-      <text>AI 搜索</text>
     </view>
   </view>
 
@@ -135,13 +135,27 @@
       </view>
     </view>
 
-    <!-- 结果统计 -->
-    <view class="results-summary">
-      <text>共 {{total}} 条结果</text>
+    <view wx:if="{{locationMatches.length}}" class="search-location-panel">
+      <view class="search-location-heading">地点 · {{locationMatches.length}}</view>
+      <view wx:for="{{locationMatches}}" wx:key="id" class="search-location-row" data-id="{{item.id}}" bindtap="goToLocation" hover-class="campus-pressed" role="button">
+        <icon name="map-pin" size="29rpx" color="#174d5e" />
+        <view class="search-location-info">
+          <text class="search-location-name">{{item.name}}</text>
+          <text class="search-location-meta">{{item.categoryLabel}}{{item.rating_count ? ' · ' + item.avg_score + ' 分' : ''}}</text>
+        </view>
+        <icon name="chevron-right" size="27rpx" color="#6a7d81" />
+      </view>
+    </view>
+
+    <view wx:if="{{searchError}}" class="empty-result-wrap">
+      <empty-state icon="alert-circle" title="帖子搜索失败" hint="{{searchError}}" action-text="重试" bind:action="doSearch" />
+    </view>
+    <view wx:elif="{{total || locationMatches.length}}" class="results-summary">
+      <text>{{total ? '帖子 · ' + total : '没有匹配的帖子'}}</text>
     </view>
 
     <!-- 空结果（empty-state 组件） -->
-    <view wx:if="{{results.length === 0}}" class="empty-result-wrap">
+    <view wx:if="{{results.length === 0 && !locationMatches.length && !searchError}}" class="empty-result-wrap">
       <empty-state
         icon="search"
         title="没有找到相关内容"
@@ -173,7 +187,7 @@
           </view>
           <text class="post-time">{{item.created_at_text}}</text>
         </view>
-        <text class="post-status status-{{item.status}}">{{item.status}}</text>
+        <text wx:if="{{item.status_label}}" class="post-status status-{{item.status}}">{{item.status_label}}</text>
       </view>
 
       <view class="post-body">

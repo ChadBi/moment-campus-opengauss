@@ -6,19 +6,59 @@
 .search-page {
   min-height: 100vh;
   background: var(--mist);
-  padding-bottom: 60rpx;
+  padding-bottom: calc(var(--nav-content-gap) + env(safe-area-inset-bottom));
 }
 
 /* ============== 顶部搜索框 ============== */
 .search-header {
   display: flex;
   align-items: center;
-  padding: 20rpx 30rpx;
-  background: var(--paper);
+  padding: 12rpx var(--page-gutter) 16rpx;
+  background: var(--mist);
   position: sticky;
   top: 0;
   z-index: 20;
-  box-shadow: var(--shadow-sm);
+  border-bottom: 1rpx solid var(--ink-divider);
+
+}
+
+.search-location-panel {
+  padding: 20rpx;
+  margin-bottom: 20rpx;
+  border: 1rpx solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--paper);
+}
+
+.search-location-heading {
+  color: var(--ink);
+  font-size: 26rpx;
+  font-weight: 700;
+}
+
+.search-location-row {
+  display: flex;
+  gap: 14rpx;
+  align-items: center;
+  min-height: 86rpx;
+  padding: 10rpx 0;
+  border-top: 1rpx solid var(--ink-divider);
+}
+
+.search-location-info {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+.search-location-name {
+  font-weight: 600;
+}
+
+.search-location-meta {
+  font-size: 22rpx;
+  color: var(--muted);
 }
 
 .search-input-wrap {
@@ -62,14 +102,14 @@
 }
 
 .search-btn {
-  margin-left: 20rpx;
-  padding: 0 32rpx;
+  flex-shrink: 0;
+  margin-left: 12rpx;
+  padding: 0 22rpx;
   height: 80rpx;
   line-height: 80rpx;
-  background: var(--lake);
+  background: var(--action-warm);
   color: #ffffff;
   border-radius: var(--radius-md);
-  box-shadow: var(--shadow-lake);
   font-size: 28rpx;
   font-weight: 600;
   transition: transform 0.15s;
@@ -87,38 +127,13 @@
 /* ============== 模式切换 Tab（对齐 Web: active 用 lake 背景 + 白字） ============== */
 .mode-tabs {
   display: flex;
-  gap: 16rpx;
-  background: var(--paper);
-  padding: 20rpx 30rpx;
-  border-bottom: 1rpx solid var(--ink-divider);
-}
-
-.mode-tab {
-  flex: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
   gap: 8rpx;
-  padding: 20rpx 0;
-  font-size: 28rpx;
-  color: var(--muted);
-  background: var(--mist);
-  border: 1rpx solid var(--line);
-  border-radius: var(--radius-md);
-  transition: all 0.2s;
-}
-
-.mode-tab.active {
-  background: var(--lake);
-  color: #ffffff;
-  font-weight: 600;
-  border-color: var(--lake);
-  box-shadow: var(--shadow-lake);
+  padding: 8rpx var(--page-gutter) 4rpx;
 }
 
 /* ============== 历史/热门标签 ============== */
 .suggest-wrap {
-  padding: 30rpx;
+  padding: 22rpx var(--page-gutter);
 }
 
 .section {
@@ -275,7 +290,7 @@
 
 /* ============== 结果区 ============== */
 .results-wrap {
-  padding: 20rpx 30rpx;
+  padding: 20rpx var(--page-gutter);
 }
 
 .results-summary {

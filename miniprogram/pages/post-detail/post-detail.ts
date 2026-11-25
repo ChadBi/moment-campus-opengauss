@@ -13,6 +13,7 @@ import { authStore } from '../../store/auth'
 import { campusStore } from '../../store/campus'
 import { canWriteInCurrentSchool } from '../../utils/campus-permission'
 import { normalizeComment } from '../../services/normalize'
+import { POST_STATUS_LABELS, VALIDITY_LABELS } from '../../utils/post-status'
 import type { PostImage } from '../../types'
 
 // 举报类型与后端 ReportType 枚举对齐（backend/app/schemas/enums.py 六类）
@@ -44,6 +45,7 @@ Page({
   data: {
     postId: 0,
     loading: true,
+    loadError: '',
     post: null as any,
     images: [] as PostImage[],
     swiperCurrent: 0,
@@ -57,7 +59,8 @@ Page({
     confirmationCount: 0,
     refutationCount: 0,
     totalValidationCount: 0,
-    validityStatus: 'valid',
+    validityStatus: '',
+    validityLabel: '',
     userValidationType: '' as string,
 
     // 评论
@@ -128,7 +131,7 @@ Page({
   },
 
   async loadAll() {
-    this.setData({ loading: true })
+    this.setData({ loading: true, loadError: '' })
     try {
       await Promise.all([
         this.loadPost(),
@@ -136,7 +139,7 @@ Page({
         this.loadComments(1),
       ])
     } catch (e: any) {
-      wx.showToast({ title: e.message || '加载失败', icon: 'none' })
+      this.setData({ loadError: e.message || '帖子暂时无法加载' })
     } finally {
       this.setData({ loading: false })
     }
@@ -154,9 +157,11 @@ Page({
     const normalized = {
       ...post,
       location_name: post.location_name || location.name || '',
+      location_id: post.location_id || location.id || null,
       location_address: locationParts.join(' · '),
       author_nickname: post.author?.nickname || '匿名用户',
       author_avatar: post.author?.avatar_url || '',
+      status_label: POST_STATUS_LABELS[post.status] || '',
       created_at_text: formatDate(post.created_at),
       like_count_text: formatCount(post.like_count || 0),
       comment_count_text: formatCount(post.comment_count || 0),
@@ -175,15 +180,22 @@ Page({
     this.startCountdown(post.expire_at || undefined)
   },
 
+  goToLocation() {
+    const id = this.data.post?.location_id
+    if (id) wx.navigateTo({ url: `/subpackages/pages/locations/locations?id=${id}` })
+  },
+
   // ============== 验证统计 ==============
   async loadValidationStats() {
     try {
       const res: any = await getValidationStats(this.data.postId)
+      const validityStatus = res.validity_status || 'valid'
       this.setData({
         confirmationCount: res.confirmation_count || res.valid_count || 0,
         refutationCount: res.refutation_count || res.invalid_count || 0,
         totalValidationCount: res.total_count || res.total_validation_count || 0,
-        validityStatus: res.validity_status || 'valid',
+        validityStatus,
+        validityLabel: VALIDITY_LABELS[validityStatus] || '',
         userValidationType: res.user_validation_type || res.my_validation_type || '',
       })
     } catch {

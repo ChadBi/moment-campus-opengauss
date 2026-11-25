@@ -1,4 +1,5 @@
 <view class="publish-page">
+  <view class="campus-page-heading">发布此刻</view>
 
   <!-- ============== AI 助手（置于发布页顶部） ============== -->
   <view class="ai-section">

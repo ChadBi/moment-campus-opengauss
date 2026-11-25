@@ -8,25 +8,29 @@
     enable-zoom
     enable-scroll
     bindmarkertap="onMarkerTap"
+    bindcallouttap="onMarkerTap"
   ></map>
 
   <view class="map-header">
-    <view class="school-info">
+    <view class="school-info" bindtap="goToSchoolSelect" hover-class="campus-pressed" role="button" aria-label="切换学校">
       <view class="school-name-row">
         <view class="school-dot"></view>
         <text class="school-name">{{schoolName}}</text>
+        <icon name="chevron-down" size="24rpx" color="#3d5458" />
       </view>
-      <text class="school-subtitle">点击地点查看动态</text>
     </view>
     <view class="toolbar-entry map-header-add" bindtap="goToCreateLocation" hover-class="toolbar-entry-hover" hover-stay-time="120">
+      <icon name="plus" size="26rpx" color="#174d5e" />
       <text>新增地点</text>
     </view>
   </view>
 
   <view class="map-toolbar">
-    <view class="toolbar-entry" bindtap="goToLocationsPage" hover-class="toolbar-entry-hover" hover-stay-time="120">
-      <icon name="map-pin" size="28rpx" color="#174d5e" />
-      <text>全部地点</text>
+    <view class="map-filters" aria-label="地点分类">
+      <view wx:for="{{categoryFilters}}" wx:key="key" class="campus-chip map-chip {{activeCategory === item.key ? 'campus-chip-active' : ''}}" data-category="{{item.key}}" bindtap="onCategoryTap" hover-class="campus-pressed" role="button" aria-pressed="{{activeCategory === item.key}}">
+        <icon name="{{item.icon}}" size="26rpx" color="{{activeCategory === item.key ? '#ffffff' : '#3d5458'}}" />
+        <text>{{item.label}}</text>
+      </view>
     </view>
     <view class="zoom-control">
       <view class="zoom-button" bindtap="onZoomIn" hover-class="zoom-button-hover" hover-stay-time="120">
@@ -39,9 +43,10 @@
     </view>
   </view>
 
-  <view wx:if="{{locationsError}}" class="map-error" bindtap="loadLocations">
+  <view wx:if="{{locationsError}}" class="map-error">
     <icon name="alert-circle" size="26rpx" color="#cc5f30" />
-    <text>地点加载失败，点击重试</text>
+    <text bindtap="retryLocations" role="button">加载失败 · 重试</text>
+    <text class="map-error-link" bindtap="goToLocationsPage" role="button">查看地点</text>
   </view>
 
   <view

@@ -7,6 +7,7 @@ export async function listSchools(): Promise<School[]> {
   const raw = await http.get<any>('/schools')
   const items = Array.isArray(raw) ? raw : (Array.isArray(raw?.items) ? raw.items : [])
   return items.map((item: any) => normalizeSchool(item))
+    .sort((a: School, b: School) => a.code.localeCompare(b.code))
 }
 
 export async function getCurrentSchool(schoolCode?: string): Promise<School> {
