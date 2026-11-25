@@ -207,6 +207,10 @@ export function registerLocationPage(isTabPage: boolean) {
       this.setData({ searchKeyword, locations: this.filterLocations(this.data.allLocations, searchKeyword) })
     },
 
+    clearLocationKeyword() {
+      this.setData({ searchKeyword: '', locations: this.filterLocations(this.data.allLocations, '') })
+    },
+
     onCategoryTap(e: any) {
       const activeCategory = e.currentTarget.dataset.category as LocationCategory | 'all'
       this.setData({ activeCategory, locations: this.filterLocations(this.data.allLocations, this.data.searchKeyword, activeCategory) })

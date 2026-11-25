@@ -1,16 +1,13 @@
 import { listHotPosts } from '../../services/posts'
 import { campusStore } from '../../store/campus'
-import { formatCount, formatDate, truncateText } from '../../utils/format'
+import { formatCount } from '../../utils/format'
 import type { Post } from '../../types'
 
 interface HotPostView extends Post {
   rank: number
   rankLabel: string
-  contentPreview: string
   viewText: string
-  likeText: string
   commentText: string
-  timeText: string
 }
 
 function toHotPostView(post: Post, index: number): HotPostView {
@@ -18,11 +15,8 @@ function toHotPostView(post: Post, index: number): HotPostView {
     ...post,
     rank: index + 1,
     rankLabel: String(index + 1).padStart(2, '0'),
-    contentPreview: truncateText(post.content || '这条校园动态暂无正文摘要', 86),
     viewText: formatCount(post.view_count || 0),
-    likeText: formatCount(post.like_count || 0),
     commentText: formatCount(post.comment_count || 0),
-    timeText: formatDate(post.created_at),
   }
 }
 
@@ -30,7 +24,7 @@ Page({
   data: {
     schoolName: '此刻校园',
     hotPosts: [] as HotPostView[],
-    loading: false,
+    loading: true,
     error: '',
     days: 7,
   },
@@ -79,9 +73,5 @@ Page({
   onPostTap(e: any) {
     const id = Number(e.currentTarget.dataset.id)
     if (id) wx.navigateTo({ url: `/pages/post-detail/post-detail?id=${id}` })
-  },
-
-  goBack() {
-    wx.navigateBack({ delta: 1 })
   },
 })

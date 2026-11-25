@@ -8,7 +8,7 @@
 
 .map {
   width: 100%;
-  height: 100vh;
+  height: 100%;
 }
 
 .map-marker-label {
@@ -43,9 +43,9 @@
 
 .map-header {
   position: fixed;
-  top: calc(18rpx + env(safe-area-inset-top));
-  left: 22rpx;
-  right: 22rpx;
+  top: 16rpx;
+  left: var(--page-gutter);
+  right: var(--page-gutter);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -88,9 +88,9 @@
 
 .map-toolbar {
   position: fixed;
-  top: calc(114rpx + env(safe-area-inset-top));
-  left: 22rpx;
-  right: 22rpx;
+  top: 110rpx;
+  left: var(--page-gutter);
+  right: var(--page-gutter);
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
@@ -392,7 +392,6 @@
 
 .sheet-loading,
 .sheet-error,
-.sheet-meta,
 .facts-block,
 .summary-block,
 .posts-block,
@@ -409,44 +408,6 @@
   color: var(--danger);
   font-size: 23rpx;
   text-align: center;
-}
-
-.sheet-meta {
-  display: flex;
-  align-items: center;
-  gap: 12rpx;
-  padding: 16rpx 18rpx;
-  border-radius: 16rpx;
-  background: var(--mist);
-}
-
-.sheet-meta-compact {
-  padding: 12rpx 16rpx;
-  margin-bottom: 14rpx;
-}
-
-.score-block {
-  display: flex;
-  align-items: center;
-  gap: 8rpx;
-}
-
-.score-stars {
-  color: var(--lamp);
-  font-size: 25rpx;
-}
-
-.score-value {
-  color: var(--ink);
-  font-family: var(--font-data);
-  font-size: 30rpx;
-  font-weight: 800;
-}
-
-.meta-text,
-.meta-separator {
-  color: var(--muted);
-  font-size: 21rpx;
 }
 
 .block-title {
@@ -605,18 +566,6 @@
   color: var(--ink-2);
   font-size: 23rpx;
   line-height: 1.6;
-}
-
-.rating-summary-loc {
-  display: flex;
-  align-items: center;
-  gap: 6rpx;
-  margin-top: 10rpx;
-}
-
-.rating-summary-loc-text {
-  color: var(--muted);
-  font-size: 21rpx;
 }
 
 /* ============ 我的评价卡片 ============ */

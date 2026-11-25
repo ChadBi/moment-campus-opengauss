@@ -1,47 +1,29 @@
 <view class="about-page">
-  <!-- 品牌区 -->
-  <view class="brand">
-    <view class="brand-logo">
-      <image class="brand-logo-image" src="/assets/logo.png" mode="aspectFit" />
-    </view>
-    <text class="brand-name">此刻校园</text>
-    <text class="brand-desc">校园生活此刻分享与发现</text>
-  </view>
-
-  <!-- 版本信息 -->
-  <view class="version-row">
-    <view class="version-info">
-      <text class="version-label">当前版本</text>
-      <text class="version-value">v{{version}}</text>
-    </view>
-    <view
-      class="check-btn {{checking ? 'disabled' : ''}}"
-      bindtap="checkUpdate"
-      hover-class="check-btn-hover"
-      hover-stay-time="120"
-    >
-      <icon name="refresh-cw" size="24rpx" color="#174d5e" />
-      <text>{{checking ? '检查中...' : '检查更新'}}</text>
-    </view>
-  </view>
-
-  <!-- 功能入口 -->
-  <view class="menu">
-    <view class="menu-item" bindtap="goToAgreement" hover-class="menu-item-hover" hover-stay-time="120">
-      <view class="menu-icon-wrap">
-        <icon name="file-text" size="32rpx" color="#174d5e" />
+  <view class="campus-surface about-panel">
+    <view class="brand">
+      <view class="brand-logo"><image src="/assets/logo.png" mode="aspectFit" /></view>
+      <view class="brand-copy">
+        <text class="brand-name">此刻校园</text>
+        <text class="brand-desc">当前版本 {{version}}</text>
       </view>
-      <text class="menu-label">用户协议</text>
-      <icon name="chevron-right" size="32rpx" color="#9aabae" />
     </view>
-    <view class="menu-item" bindtap="goToPrivacy" hover-class="menu-item-hover" hover-stay-time="120">
-      <view class="menu-icon-wrap">
-        <icon name="lock" size="32rpx" color="#174d5e" />
-      </view>
-      <text class="menu-label">隐私政策</text>
-      <icon name="chevron-right" size="32rpx" color="#9aabae" />
+    <view class="about-row" role="button" bindtap="checkUpdate" hover-class="about-row-pressed">
+      <icon name="refresh-cw" size="30rpx" color="#174d5e" />
+      <text>检查更新</text>
+      <icon name="chevron-right" size="26rpx" color="#6a7d81" />
     </view>
   </view>
-
-  <view class="copyright">© 2026 此刻校园 · 用心记录校园每一刻</view>
+  <view class="campus-section-row about-heading">协议与隐私</view>
+  <view class="campus-surface about-panel">
+    <view class="about-row" role="button" bindtap="goToAgreement" hover-class="about-row-pressed">
+      <icon name="file-text" size="30rpx" color="#174d5e" />
+      <text>用户协议</text>
+      <icon name="chevron-right" size="26rpx" color="#6a7d81" />
+    </view>
+    <view class="about-row" role="button" bindtap="goToPrivacy" hover-class="about-row-pressed">
+      <icon name="lock" size="30rpx" color="#174d5e" />
+      <text>隐私政策</text>
+      <icon name="chevron-right" size="26rpx" color="#6a7d81" />
+    </view>
+  </view>
 </view>

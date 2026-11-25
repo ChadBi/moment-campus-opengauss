@@ -11,14 +11,11 @@ Page({
     pageSize: 20,
     hasMore: true,
     total: 0,
+    loadError: '',
   },
 
   onLoad() {
     this.refreshTopics()
-  },
-
-  async onShow() {
-    // 进入页面时轻量刷新
   },
 
   async refreshTopics() {
@@ -29,17 +26,20 @@ Page({
   async loadTopics() {
     if (this.data.loading || this.data.loadingMore) return
     const isFirstPage = this.data.page === 1
-    this.setData({ loading: isFirstPage, loadingMore: !isFirstPage })
+    this.setData({ loading: isFirstPage, loadingMore: !isFirstPage, loadError: '' })
     try {
       const { page, pageSize } = this.data
       const res: any = await http.get(`/topics?page=${page}&page_size=${pageSize}`)
       const items = res.items || []
-      const processed = items.map((t: any) => ({
-        ...normalizeTopic(t),
-        cover_image: normalizeTopic(t).cover_url || '',
-        created_at_text: formatDate(t.published_at || t.created_at),
-        post_count_text: normalizeTopic(t).post_count || 0,
-      }))
+      const processed = items.map((t: any) => {
+        const topic = normalizeTopic(t)
+        return {
+          ...topic,
+          cover_image: topic.cover_url || '',
+          created_at_text: formatDate(t.published_at || t.created_at),
+          post_count_text: topic.post_count || 0,
+        }
+      })
       const total = res.total !== undefined
         ? res.total
         : (this.data.topics.length + processed.length)
@@ -50,7 +50,7 @@ Page({
         total,
       })
     } catch (e: any) {
-      wx.showToast({ title: e.message || '加载失败', icon: 'none' })
+      this.setData({ loadError: e.message || '稍后重试' })
     } finally {
       this.setData({ loading: false, loadingMore: false })
     }
@@ -61,7 +61,7 @@ Page({
   },
 
   onReachBottom() {
-    if (this.data.hasMore && !this.data.loading && !this.data.loadingMore) {
+    if (this.data.hasMore && !this.data.loadError && !this.data.loading && !this.data.loadingMore) {
       this.loadTopics()
     }
   },

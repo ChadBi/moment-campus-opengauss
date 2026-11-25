@@ -53,7 +53,7 @@ Page({
         await this.completeLogin(response as LoginResponse)
         return
       }
-      this.setData({ step: 'phone', errorMsg: response.message || '首次登录需要绑定手机号' })
+      this.setData({ step: 'phone', errorMsg: '' })
       await this.loadSchools()
     } catch (error: any) {
       this.setData({ errorMsg: error?.message || '微信登录失败，请重试' })

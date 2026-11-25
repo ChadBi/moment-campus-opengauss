@@ -4,7 +4,7 @@
 
 .topics-page {
   min-height: 100vh;
-  padding-bottom: 40rpx;
+  padding-bottom: calc(30rpx + env(safe-area-inset-bottom));
 }
 
 /* 顶部标题 */
@@ -30,9 +30,8 @@
 }
 
 /* 专题列表 */
-.topic-list {
-  padding: 18rpx var(--page-gutter);
-}
+.topic-list { padding: 16rpx var(--page-gutter); }
+.topic-retry { margin: 0 var(--page-gutter); }
 
 /* 专题卡片：圆角阴影 */
 .topic-card {
@@ -41,20 +40,19 @@
   padding: 20rpx;
   background: var(--paper);
   border-radius: var(--radius-lg);
-  margin-bottom: 24rpx;
+  margin-bottom: 12rpx;
   border: 1rpx solid var(--line);
   transition: all 0.2s;
 }
 
 .topic-card-hover {
-  transform: scale(0.98);
-  box-shadow: var(--shadow);
+  background: var(--paper-hover);
 }
 
 .topic-cover {
   flex-shrink: 0;
-  width: 200rpx;
-  height: 200rpx;
+  width: 122rpx;
+  height: 122rpx;
   border-radius: var(--radius-md);
   overflow: hidden;
   background: var(--mist);

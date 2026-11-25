@@ -1,6 +1,4 @@
 <view class="edit-post-page">
-  <view class="campus-page-heading">编辑帖子</view>
-
   <!-- ============== 加载中（对齐 Web: skeleton 替代文字 spinner） ============== -->
   <view wx:if="{{loading}}" class="loading-wrap">
     <skeleton variant="list-item" />
@@ -11,10 +9,14 @@
   <!-- ============== 加载失败（对齐 Web: empty-state 替代纯文字） ============== -->
   <view wx:elif="{{loadError}}" class="error-wrap">
     <empty-state
+      wx:if="{{postId}}"
       icon="alert-circle"
-      title="加载失败"
+      title="无法加载原帖"
       hint="{{loadError}}"
+      action-text="重试"
+      bind:action="loadPost"
     />
+    <empty-state wx:else icon="file-text" title="编辑链接不完整" action-text="查看我的帖子" bind:action="goToMyPosts" />
   </view>
 
   <!-- ============== 表单 ============== -->
@@ -226,13 +228,7 @@
       hover-stay-time="120">
       <text>{{submitting ? '保存中...' : '保存草稿'}}</text>
     </view>
-    <view
-      class="action-btn btn-primary {{submitting ? 'disabled' : ''}}"
-      bindtap="onSubmit"
-      hover-class="action-btn-hover"
-      hover-stay-time="120">
-      <text wx:if="{{submitting}}" class="btn-loading"></text>
-      <text>{{submitting ? '提交中...' : '提交审核'}}</text>
-    </view>
+    <view class="campus-action campus-action-warm action-btn {{submitting ? 'action-disabled' : ''}}"
+      bindtap="onSubmit" hover-class="campus-pressed" role="button" aria-disabled="{{submitting}}">{{submitting ? '正在提交…' : '提交审核'}}</view>
   </view>
 </view>

@@ -1,14 +1,14 @@
 <view class="notifications-page">
-  <view class="notification-heading">
-    <text class="notification-heading-title">通知</text>
-    <view wx:if="{{isLoggedIn}}" class="campus-chip notification-settings" bindtap="goToPreferences" hover-class="campus-pressed" role="button">
+  <view wx:if="{{isLoggedIn}}" class="notification-heading">
+    <text class="notification-heading-title">收件箱</text>
+    <view class="campus-chip notification-settings" bindtap="goToPreferences" hover-class="campus-pressed" role="button">
       <icon name="settings" size="27rpx" color="#174d5e" />
       <text>通知偏好</text>
     </view>
   </view>
 
   <view wx:if="{{!isLoggedIn}}" class="notification-guest">
-    <empty-state icon="bell" title="登录后查看通知" hint="评论、点赞和审核结果会显示在这里" action-text="去登录" bind:action="goToLogin" />
+    <empty-state compact icon="bell" title="登录后查看通知" hint="评论、点赞和审核结果会显示在这里" action-text="去登录" bind:action="goToLogin" />
   </view>
   <block wx:else>
   <view class="notification-controls">

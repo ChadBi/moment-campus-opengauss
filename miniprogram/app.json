@@ -48,9 +48,9 @@
   "window": {
     "navigationBarTextStyle": "black",
     "navigationBarTitleText": "此刻校园",
-    "navigationBarBackgroundColor": "#ffffff",
+    "navigationBarBackgroundColor": "#fafcfb",
     "navigationStyle": "default",
-    "backgroundColor": "#f5f5f5"
+    "backgroundColor": "#f4f7f6"
   },
   "style": "v2",
   "componentFramework": "glass-easel",

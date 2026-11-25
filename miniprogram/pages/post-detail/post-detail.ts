@@ -12,6 +12,7 @@ import { requireLogin } from '../../utils/auth-guard'
 import { authStore } from '../../store/auth'
 import { campusStore } from '../../store/campus'
 import { canWriteInCurrentSchool } from '../../utils/campus-permission'
+import { navigateToTab } from '../../utils/tab-navigation'
 import { normalizeComment } from '../../services/normalize'
 import { POST_STATUS_LABELS, VALIDITY_LABELS } from '../../utils/post-status'
 import type { PostImage } from '../../types'
@@ -85,6 +86,7 @@ Page({
 
     // 当前学校写权限（注册学校可写，其他学校只读）
     canWrite: false,
+    commentGate: 'login',
 
     // 分类色板类名
     categoryClass: 'default',
@@ -92,23 +94,36 @@ Page({
 
   onLoad(options: any) {
     ;(this as any)._unsubscribeAuth = authStore.subscribe(state => {
-      this.setData({
-        canWrite: canWriteInCurrentSchool(state.user, campusStore.getState().currentSchool?.id),
-      })
+      this.updateWriteState(state.user, campusStore.getState().currentSchool?.id)
     })
     ;(this as any)._unsubscribeCampus = campusStore.subscribe(state => {
-      this.setData({
-        canWrite: canWriteInCurrentSchool(authStore.getState().user, state.currentSchool?.id),
-      })
+      this.updateWriteState(authStore.getState().user, state.currentSchool?.id)
     })
     const id = Number(options && options.id)
     if (!id) {
-      wx.showToast({ title: '参数错误', icon: 'none' })
-      setTimeout(() => wx.navigateBack(), 800)
+      this.setData({ loading: false, loadError: '此链接缺少帖子编号。' })
       return
     }
     this.setData({ postId: id })
     this.loadAll()
+  },
+
+  updateWriteState(user: ReturnType<typeof authStore.getState>['user'], schoolId?: number) {
+    const canWrite = canWriteInCurrentSchool(user, schoolId)
+    const commentGate = canWrite ? '' : !user ? 'login' : !user.campus_verified ? 'verify' : 'school'
+    this.setData({ canWrite, commentGate })
+  },
+
+  onCommentGateTap() {
+    if (this.data.commentGate === 'login') {
+      wx.navigateTo({ url: '/pages/login/login' })
+    } else if (this.data.commentGate === 'verify') {
+      navigateToTab('/pages/profile/profile')
+    }
+  },
+
+  goToPosts() {
+    navigateToTab('/pages/home/home')
   },
 
   onUnload() {
@@ -124,7 +139,10 @@ Page({
   requireWritable(message: string): boolean {
     if (!requireLogin(message)) return false
     if (!this.data.canWrite) {
-      wx.showToast({ title: '当前学校仅支持浏览，请切回注册学校后再操作', icon: 'none' })
+      const title = this.data.commentGate === 'verify'
+        ? '请先完成校园认证'
+        : '当前学校仅支持浏览，请切回注册学校后再操作'
+      wx.showToast({ title, icon: 'none' })
       return false
     }
     return true

@@ -13,6 +13,7 @@ App({
     baseUrl: BASE_URL,
     tabBarSelected: 0,
     tabBarSelectedPath: '',
+    updateStatus: 'checking',
   },
 
   onLaunch() {
@@ -82,9 +83,19 @@ App({
 
   registerUpdateManager() {
     try {
-      if (typeof wx.getUpdateManager !== 'function') return
+      if (typeof wx.getUpdateManager !== 'function') {
+        this.globalData.updateStatus = 'unavailable'
+        return
+      }
       const updateManager = wx.getUpdateManager()
+      updateManager.onCheckForUpdate(({ hasUpdate }) => {
+        this.globalData.updateStatus = hasUpdate ? 'downloading' : 'current'
+      })
+      updateManager.onUpdateFailed(() => {
+        this.globalData.updateStatus = 'failed'
+      })
       updateManager.onUpdateReady(() => {
+        this.globalData.updateStatus = 'ready'
         wx.showModal({
           title: '更新提示',
           content: '新版本已经准备好，是否重启应用？',
@@ -97,6 +108,7 @@ App({
         })
       })
     } catch (e) {
+      this.globalData.updateStatus = 'unavailable'
       // 静默：更新检查失败不影响启动
       console.warn('update manager init failed', e)
     }

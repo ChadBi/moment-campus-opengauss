@@ -16,18 +16,18 @@
     <!-- 顶部标题 -->
     <view class="page-header">
       <view class="header-text">
-        <text class="page-title">校园地点</text>
-        <text class="page-subtitle">{{schoolName}}</text>
+        <text class="page-title">{{schoolName || '校园地点'}}</text>
       </view>
-      <view wx:if="{{mode !== 'select'}}" class="add-location-btn" bindtap="openCreateForm" hover-class="add-location-btn-hover" hover-stay-time="120">
+      <view wx:if="{{mode !== 'select'}}" class="add-location-btn" role="button" bindtap="openCreateForm" hover-class="add-location-btn-hover" hover-stay-time="120">
         <text>新增地点</text>
       </view>
     </view>
 
-    <view wx:if="{{mode === 'select'}}" class="knowledge-note location-select-hint">请选择学校静态地点，不需要开启设备定位。</view>
-    <view class="location-search-wrap">
+    <view wx:if="{{mode === 'select'}}" class="knowledge-note location-select-hint">选择一个地点关联到帖子。</view>
+    <view class="campus-field location-search-wrap">
       <icon name="search" size="30rpx" color="#174d5e" />
-      <input class="location-search-input" value="{{searchKeyword}}" bindinput="onKeywordInput" placeholder="搜索地点名称、描述或场所类型" placeholder-class="location-search-ph" confirm-type="search" />
+      <input class="location-search-input" value="{{searchKeyword}}" bindinput="onKeywordInput" placeholder="搜索地点名称或分类" placeholder-class="campus-placeholder" confirm-type="search" />
+      <button wx:if="{{searchKeyword}}" class="campus-icon-button location-search-clear" bindtap="clearLocationKeyword" aria-label="清除地点搜索"><icon name="x" size="28rpx" color="#6a7d81" /></button>
     </view>
     <scroll-view class="location-filters" scroll-x enhanced show-scrollbar="{{false}}">
       <view class="location-filter-row">
@@ -198,7 +198,7 @@
             <view class="knowledge-title-row">
               <text class="section-title">已审核资料</text>
               <view class="fact-proposal-trigger" bindtap="openFactProposal" hover-class="fact-proposal-trigger-hover" hover-stay-time="120">
-                <icon name="edit-3" size="22rpx" color="#2f7f8f" />
+                <icon name="edit" size="22rpx" color="#2f7f8f" />
                 <text>补充/修改</text>
               </view>
             </view>
@@ -267,13 +267,14 @@
 
             <!-- 未登录 -->
             <view wx:if="{{!isLoggedIn}}" class="login-row">
-              <text class="login-hint">登录后即可为校园设施评分评价</text>
+              <text class="login-hint">登录并完成校园认证后可评价</text>
               <view class="login-btn" bindtap="goToLogin" hover-class="login-btn-hover" hover-stay-time="120">
                 <text>去登录</text>
               </view>
             </view>
 
-            <!-- 已登录 -->
+            <view wx:elif="{{!campusVerified}}" class="knowledge-empty">在注册学校完成校园认证后可评价</view>
+
             <block wx:else>
               <view class="star-selector">
                 <view

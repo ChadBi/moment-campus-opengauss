@@ -13,20 +13,20 @@
   align-items: center;
   justify-content: space-between;
   gap: 16rpx;
-  padding-right: var(--page-gutter);
+  padding: 18rpx var(--page-gutter);
 }
 
-.composer-topbar .campus-page-heading {
-  padding-bottom: 22rpx;
+.composer-context {
+  color: var(--lake);
+  font-family: var(--font-display);
+  font-size: 34rpx;
+  font-weight: 750;
 }
 
 .composer-save {
   flex-shrink: 0;
+  margin: 0;
   color: var(--lake);
-}
-
-.composer-busy {
-  opacity: 0.6;
 }
 
 .composer-restriction {
@@ -43,9 +43,9 @@
 
 .composer-group {
   margin: 0 var(--page-gutter) 18rpx;
-  padding: 17rpx 20rpx 4rpx;
+  padding: 16rpx var(--surface-inset) 4rpx;
   border: 1rpx solid var(--line);
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-md);
   background: var(--paper);
 }
 
@@ -471,14 +471,17 @@
   display: flex;
   align-items: center;
   gap: 12rpx;
-  padding: 18rpx var(--page-gutter);
-  margin: 0 0 24rpx;
-  background: transparent;
+  padding: 16rpx var(--page-gutter);
+  margin-top: 22rpx;
+  background: var(--paper);
+  border-top: 1rpx solid var(--line);
 }
 
 .action-btn {
   flex: 1;
-  height: 88rpx;
+  width: auto;
+  min-height: var(--action-height);
+  margin: 0;
   box-sizing: border-box;
   padding: 0;
   border-radius: var(--radius-md);
@@ -503,23 +506,8 @@
   font-size: 28rpx;
 }
 
-.action-btn.btn-primary {
-  background: var(--action-warm);
-  color: #ffffff;
-}
-
-.action-btn.btn-primary.disabled {
-  opacity: 0.7;
-}
-
-.btn-loading {
-  width: 32rpx;
-  height: 32rpx;
-  border: 3rpx solid rgba(255, 255, 255, 0.5);
-  border-top: 3rpx solid #ffffff;
-  border-radius: 50%;
-  animation: publish-spin 0.8s linear infinite;
-  margin-right: 12rpx;
+.action-btn.action-disabled {
+  opacity: 0.65;
 }
 
 /* ============== AI 助手（对齐 Web: Sparkles icon + lake 背景） ============== */

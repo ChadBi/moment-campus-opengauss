@@ -1,0 +1,45 @@
+.doc-page {
+  min-height: 100vh;
+  padding: 26rpx var(--page-gutter) calc(44rpx + env(safe-area-inset-bottom));
+  background: var(--paper);
+  overflow-wrap: anywhere;
+}
+
+.doc-title {
+  color: var(--lake);
+  font-family: var(--font-display);
+  font-size: 40rpx;
+  font-weight: 750;
+  line-height: 1.35;
+}
+
+.doc-meta {
+  margin-top: 8rpx;
+  padding-bottom: 22rpx;
+  border-bottom: 1rpx solid var(--line);
+  color: var(--muted);
+  font-size: 24rpx;
+}
+
+.doc-section { margin-top: 28rpx; }
+
+.doc-h2 {
+  display: block;
+  margin-bottom: 10rpx;
+  color: var(--ink);
+  font-size: 30rpx;
+  font-weight: 700;
+  line-height: 1.5;
+}
+
+.doc-p, .doc-li {
+  display: block;
+  margin-bottom: 10rpx;
+  color: var(--ink-2);
+  font-size: 28rpx;
+  line-height: 1.75;
+}
+
+.doc-list { margin-top: 6rpx; }
+.doc-li { position: relative; padding-left: 22rpx; }
+.doc-li::before { content: "•"; position: absolute; left: 0; color: var(--action-warm); }

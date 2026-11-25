@@ -6,6 +6,7 @@ Page({
   data: {
     topicId: 0,
     loading: true,
+    loadError: '',
     topic: null as any,
     coverImage: '',
     createdAtText: '',
@@ -17,8 +18,7 @@ Page({
   onLoad(options: any) {
     const id = Number(options && options.id)
     if (!id) {
-      wx.showToast({ title: '参数错误', icon: 'none' })
-      setTimeout(() => wx.navigateBack(), 800)
+      this.setData({ loading: false })
       return
     }
     this.setData({ topicId: id })
@@ -26,7 +26,7 @@ Page({
   },
 
   async loadTopic() {
-    this.setData({ loading: true })
+    this.setData({ loading: true, loadError: '' })
     try {
       const res: any = await http.get(`/topics/${this.data.topicId}`)
       const topic = normalizeTopic(res || {})
@@ -40,7 +40,7 @@ Page({
         posts,
       })
     } catch (e: any) {
-      wx.showToast({ title: e.message || '加载失败', icon: 'none' })
+      this.setData({ loadError: e.message || '稍后重试' })
     } finally {
       this.setData({ loading: false })
     }
@@ -51,6 +51,10 @@ Page({
     const id = (e.detail && e.detail.id) || e.currentTarget.dataset.id
     if (!id) return
     wx.navigateTo({ url: `/pages/post-detail/post-detail?id=${id}` })
+  },
+
+  goToTopics() {
+    wx.redirectTo({ url: '/pages/topics/topics' })
   },
 
   onShareAppMessage() {

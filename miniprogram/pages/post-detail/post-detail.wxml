@@ -13,7 +13,8 @@
   </view>
 
   <view wx:if="{{loadError && !post && !loading}}" class="post-load-error">
-    <empty-state icon="alert-circle" title="无法加载帖子" hint="{{loadError}}" action-text="重试" bind:action="loadAll" />
+    <empty-state wx:if="{{postId}}" icon="alert-circle" title="无法加载帖子" hint="{{loadError}}" action-text="重试" bind:action="loadAll" />
+    <empty-state wx:else icon="file-text" title="帖子链接不完整" action-text="查看帖子列表" bind:action="goToPosts" />
   </view>
 
   <block wx:if="{{post}}">
@@ -124,12 +125,12 @@
     </view>
 
     <!-- 互动栏 -->
-    <view class="action-bar">
+    <view class="action-bar campus-surface">
       <view class="action-item {{isLiked ? 'active' : ''}}" bindtap="onLike" hover-class="action-item-hover" role="button" aria-pressed="{{isLiked}}">
         <icon
           name="heart"
           size="34rpx"
-          color="{{isLiked ? '#e67340' : '#3d5458'}}"
+          color="{{isLiked ? '#a9471d' : '#3d5458'}}"
         />
         <text class="action-text">点赞 {{post.like_count_text}}</text>
       </view>
@@ -257,7 +258,7 @@
     </view>
 
     <!-- 占位，避免被底部输入框遮挡 -->
-    <view class="bottom-placeholder"></view>
+    <view wx:if="{{canWrite}}" class="bottom-placeholder"></view>
 
     <!-- 评论输入框 -->
     <view wx:if="{{canWrite}}" class="comment-input-bar">
@@ -274,13 +275,14 @@
           bindinput="onCommentInput"
           bindconfirm="onSubmitComment"
         />
-        <view class="send-btn {{commentInput ? 'active' : ''}}" bindtap="onSubmitComment" hover-class="send-btn-hover" hover-stay-time="120">
-          <icon name="send" size="32rpx" color="{{commentInput ? '#ffffff' : '#9aabae'}}" />
-        </view>
+        <button class="campus-icon-button send-btn {{commentInput ? 'active' : ''}}" aria-label="发送评论" disabled="{{!commentInput || submittingComment}}" bindtap="onSubmitComment" hover-class="send-btn-hover">
+          <icon name="send" size="32rpx" color="{{commentInput ? '#ffffff' : '#6a7d81'}}" />
+        </button>
       </view>
     </view>
     <view wx:else class="comment-readonly-hint">
-      <text>当前学校仅支持浏览，切回注册学校后可发表评论</text>
+      <text>{{commentGate === 'login' ? '登录后可参与评论' : commentGate === 'verify' ? '完成校园认证后可参与评论' : '回到注册学校后可发表评论'}}</text>
+      <view wx:if="{{commentGate !== 'school'}}" class="campus-chip" bindtap="onCommentGateTap" hover-class="campus-pressed" role="button">{{commentGate === 'login' ? '去登录' : '去认证'}}</view>
     </view>
   </block>
 
@@ -301,7 +303,7 @@
           wx:for="{{reportReasons}}"
           wx:key="value"
           class="report-type {{reportType === item.value ? 'active' : ''}}"
-          data-type="{{item.value}}"
+          data-type="{{item.value}}" role="button" aria-pressed="{{reportType === item.value}}"
           bindtap="onPickReportType"
         >
           <text>{{item.label}}</text>
@@ -318,9 +320,9 @@
         <view class="modal-btn cancel" bindtap="closeReport" hover-class="modal-btn-hover" hover-stay-time="120">
           <text>取消</text>
         </view>
-        <view class="modal-btn confirm" bindtap="onSubmitReport" hover-class="modal-btn-hover" hover-stay-time="120">
+        <button class="campus-action campus-action-warm modal-btn confirm" disabled="{{submittingReport}}" bindtap="onSubmitReport" hover-class="modal-btn-hover" hover-stay-time="120">
           <text>{{submittingReport ? '提交中' : '提交'}}</text>
-        </view>
+        </button>
       </view>
     </view>
   </view>

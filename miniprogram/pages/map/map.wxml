@@ -30,7 +30,7 @@
         <icon name="chevron-down" size="24rpx" color="#3d5458" />
       </view>
     </view>
-    <view class="toolbar-entry map-header-add" bindtap="goToCreateLocation" hover-class="toolbar-entry-hover" hover-stay-time="120">
+    <view class="toolbar-entry map-header-add" role="button" bindtap="goToCreateLocation" hover-class="toolbar-entry-hover" hover-stay-time="120">
       <icon name="plus" size="26rpx" color="#174d5e" />
       <text>新增地点</text>
     </view>
@@ -45,11 +45,11 @@
     </view>
   </view>
   <view wx:if="{{!selectedLocation && !mapFailed}}" class="zoom-control" aria-label="地图缩放">
-      <view class="zoom-button" bindtap="onZoomIn" hover-class="zoom-button-hover" hover-stay-time="120">
+      <view class="zoom-button" role="button" aria-label="放大地图" bindtap="onZoomIn" hover-class="zoom-button-hover" hover-stay-time="120">
         <text>＋</text>
       </view>
       <view class="zoom-divider"></view>
-      <view class="zoom-button" bindtap="onZoomOut" hover-class="zoom-button-hover" hover-stay-time="120">
+      <view class="zoom-button" role="button" aria-label="缩小地图" bindtap="onZoomOut" hover-class="zoom-button-hover" hover-stay-time="120">
         <text>－</text>
       </view>
   </view>
@@ -131,27 +131,23 @@
             </view>
             <text class="rating-summary-meta">{{selectedLocation.location.rating_count}} 人评分 · {{selectedLocation.location.review_count}} 条评价</text>
             <text wx:if="{{selectedLocation.location.description}}" class="rating-summary-desc">{{selectedLocation.location.description}}</text>
-            <view class="rating-summary-loc">
-              <icon name="map-pin" size="22rpx" color="#6a7d81" />
-              <text class="rating-summary-loc-text">{{selectedLocation.location.building || selectedLocation.location.floor || '校园内'}}</text>
-            </view>
           </view>
 
           <!-- 我的评价：顶行标题 + 主按钮同排；常态只读紧凑卡片，点击更新评价才展开编辑态 -->
           <view class="my-review-card">
             <view class="review-header-row">
               <text class="review-section-title">{{myReview ? '我的评价' : '给这个地点打个分'}}</text>
-              <block wx:if="{{myReview && !editingReview}}">
+              <block wx:if="{{campusVerified && myReview && !editingReview}}">
                 <view
                   class="review-main-btn"
                   bindtap="onStartEditReview"
                   hover-class="btn-hover"
                   hover-stay-time="120">
-                  <icon name="edit-3" size="20rpx" color="#ffffff" />
+                  <icon name="edit" size="20rpx" color="#ffffff" />
                   <text>更新评价</text>
                 </view>
               </block>
-              <block wx:elif="{{isLoggedIn && (!myReview || editingReview)}}">
+              <block wx:elif="{{campusVerified && (!myReview || editingReview)}}">
                 <view
                   class="review-main-btn {{submitting ? 'disabled' : ''}}"
                   bindtap="submitReview"
@@ -164,7 +160,7 @@
 
             <block wx:if="{{!isLoggedIn}}">
               <view class="review-login-row">
-                <text class="review-login-hint">登录后即可为校园设施评分评价</text>
+                <text class="review-login-hint">登录并完成校园认证后可评价</text>
                 <view class="review-login-btn" bindtap="goToLogin" hover-class="btn-hover" hover-stay-time="120">
                   <text>去登录</text>
                 </view>
@@ -187,7 +183,7 @@
 
             <block wx:elif="{{!myReview || editingReview}}">
               <block wx:if="{{!campusVerified}}">
-                <text class="review-gate-text">完成校园身份认证后即可评分评价</text>
+                <text class="review-gate-text">在注册学校完成校园认证后可评价</text>
               </block>
               <block wx:else>
                 <view class="star-selector-row">
@@ -231,16 +227,6 @@
                 </view>
               </block>
             </block>
-          </view>
-
-          <view class="sheet-meta sheet-meta-compact">
-            <view class="score-block">
-              <text class="score-stars">{{selectedLocation.location.avg_score > 0 ? '★' : '☆'}}</text>
-              <text class="score-value">{{selectedLocation.scoreText}}</text>
-            </view>
-            <text class="meta-text">{{selectedLocation.location.rating_count}} 人评分</text>
-            <text class="meta-separator">·</text>
-            <text class="meta-text">{{selectedLocation.location.review_count}} 条评价</text>
           </view>
 
           <view wx:if="{{selectedLocation.detail && selectedLocation.detail.facts.length > 0}}" class="facts-block">

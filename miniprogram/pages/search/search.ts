@@ -163,10 +163,12 @@ Page({
 
   // ============== 搜索触发 ==============
   onSearch() {
+    if (this.data.searching) return
     this.doSearch()
   },
 
   onConfirmSearch(e: any) {
+    if (this.data.searching) return
     const value = e.detail && e.detail.value
     if (value !== undefined) {
       this.setData({ keyword: value })

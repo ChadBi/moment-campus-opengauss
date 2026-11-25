@@ -7,8 +7,8 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 14rpx;
-  padding: 16rpx var(--page-gutter);
+  gap: 12rpx;
+  padding: 14rpx var(--page-gutter);
   background: var(--paper);
 }
 
@@ -60,7 +60,7 @@
   display: flex;
   align-items: stretch;
   height: 86rpx;
-  gap: 34rpx;
+  gap: 10rpx;
   padding: 0 var(--page-gutter);
   background: var(--paper);
   border-bottom: 1rpx solid var(--ink-divider);
@@ -70,7 +70,9 @@
   position: relative;
   display: flex;
   align-items: center;
-  padding: 0 3rpx;
+  flex: 1;
+  justify-content: center;
+  padding: 0 4rpx;
   color: var(--muted);
   font-size: 29rpx;
   font-weight: 600;
@@ -84,9 +86,9 @@
 
 .home-section-active::after {
   position: absolute;
-  right: 3rpx;
+  right: 20%;
   bottom: 0;
-  left: 3rpx;
+  left: 20%;
   height: 4rpx;
   background: var(--lake);
   content: '';

@@ -77,8 +77,9 @@
   </view>
 
   <view wx:else class="post-list">
-    <view wx:if="{{recommendations.length}}" class="panel-heading">
+    <view class="panel-heading">
       <text>{{recommendationMode && recommendationMode.personalized ? '根据你的浏览兴趣推荐' : '本校推荐'}}</text>
+      <view class="panel-link" bindtap="goToTopics" hover-class="campus-pressed" role="button">校园专题 <icon name="chevron-right" size="23rpx" color="#174d5e" /></view>
     </view>
     <block wx:if="{{recommendationLoading && !recommendations.length}}">
       <skeleton variant="post-card" />

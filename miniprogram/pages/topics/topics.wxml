@@ -1,7 +1,7 @@
 <view class="topics-page">
   <!-- 顶部标题 -->
-  <view class="page-header">
-    <text class="page-title">专题</text>
+  <view class="page-header campus-section-row">
+    <text>校园专题</text>
     <text wx:if="{{total > 0}}" class="page-subtitle">共 {{total}} 个专题</text>
   </view>
 
@@ -14,12 +14,12 @@
       <skeleton variant="list-item" />
     </view>
 
+    <empty-state wx:elif="{{loadError && !topics.length}}" icon="alert-circle" title="专题加载失败" hint="{{loadError}}" action-text="重试" bind:action="loadTopics" />
     <!-- 空状态 -->
     <view wx:elif="{{topics.length === 0}}" class="empty-result-wrap">
       <empty-state
         icon="file-text"
         title="暂无专题"
-        hint="专题内容敬请期待"
       />
     </view>
 
@@ -28,7 +28,7 @@
       <view
         wx:for="{{topics}}"
         wx:key="id"
-        class="topic-card"
+        class="topic-card campus-surface"
         data-id="{{item.id}}"
         bindtap="onTopicTap"
         hover-class="topic-card-hover"
@@ -62,7 +62,5 @@
     <view class="loading-spinner-sm"></view>
     <text>加载更多...</text>
   </view>
-  <view wx:if="{{!hasMore && topics.length > 0 && !loadingMore}}" class="no-more">
-    <text>没有更多了</text>
-  </view>
+  <button wx:if="{{loadError && topics.length}}" class="campus-action topic-retry" bindtap="loadTopics">重试加载更多</button>
 </view>

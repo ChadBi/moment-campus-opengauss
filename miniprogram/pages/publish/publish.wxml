@@ -1,7 +1,7 @@
 <view class="publish-page">
   <view class="composer-topbar">
-    <view class="campus-page-heading">发布此刻</view>
-    <view class="campus-chip composer-save {{submitting ? 'composer-busy' : ''}}" bindtap="onSaveDraft" hover-class="campus-pressed" role="button">存为草稿</view>
+    <text class="composer-context">新帖子</text>
+    <view class="campus-chip composer-save" bindtap="onSaveDraft" role="button" aria-disabled="{{submitting}}" hover-class="campus-pressed">存为草稿</view>
   </view>
   <view wx:if="{{publishRestriction}}" class="composer-restriction">
     <icon name="info" size="28rpx" color="#174d5e" />
@@ -296,13 +296,7 @@
     </view>
   </view>
   <view class="action-bar">
-    <view
-      class="action-btn btn-primary {{submitting ? 'disabled' : ''}}"
-      bindtap="onSubmit"
-      hover-class="action-btn-hover"
-      hover-stay-time="120">
-      <text wx:if="{{submitting}}" class="btn-loading"></text>
-      <text>{{submitting ? '提交中...' : '提交审核'}}</text>
-    </view>
+    <view class="campus-action campus-action-warm action-btn {{submitting || publishRestriction ? 'action-disabled' : ''}}"
+      bindtap="onSubmit" hover-class="campus-pressed" role="button" aria-disabled="{{submitting || !!publishRestriction}}">{{submitting ? '正在提交…' : '提交审核'}}</view>
   </view>
 </view>

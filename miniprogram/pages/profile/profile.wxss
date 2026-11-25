@@ -6,15 +6,15 @@
 .profile-page {
   min-height: 100vh;
   background: var(--mist);
-  padding-bottom: calc(var(--nav-content-gap) + env(safe-area-inset-bottom));
+  padding: 10rpx 0 calc(var(--nav-content-gap) + env(safe-area-inset-bottom));
 }
 
 /* ============== 未登录态「点击登录」引导卡片（与 user-card 同湖蓝风格，经验 322067：不做占位补丁，独立引导） ============== */
 .login-entry-card {
   background: var(--lake);
   margin: 12rpx var(--page-gutter) 0;
-  padding: 28rpx;
-  border-radius: var(--radius-lg);
+  padding: 22rpx;
+  border-radius: var(--radius-md);
   display: flex;
   align-items: center;
   color: #ffffff;
@@ -27,9 +27,9 @@
 }
 
 .login-entry-icon-wrap {
-  width: 96rpx;
-  height: 96rpx;
-  border-radius: 50%;
+  width: 76rpx;
+  height: 76rpx;
+  border-radius: var(--radius-sm);
   background: rgba(255, 255, 255, 0.18);
   border: 2rpx solid rgba(255, 255, 255, 0.35);
   display: flex;
@@ -47,7 +47,7 @@
 }
 
 .login-entry-title {
-  font-size: 38rpx;
+  font-size: 34rpx;
   font-weight: 700;
   color: #ffffff;
   font-family: var(--font-display);
@@ -1011,7 +1011,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 28rpx 30rpx;
+  padding: 12rpx 18rpx 12rpx 24rpx;
   border-bottom: 1rpx solid var(--ink-divider);
 }
 .rec-item:last-child {
@@ -1167,8 +1167,8 @@
 }
 
 .popup-container {
-  width: 86%;
-  max-width: 640rpx;
+  width: calc(100% - 56rpx);
+  max-width: 660rpx;
   background: var(--paper);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-lg);
@@ -1201,13 +1201,14 @@
 .popup-close {
   font-size: 36rpx;
   color: var(--muted);
-  padding: 0 8rpx;
+  padding: 0;
 }
 
 .popup-body {
   padding: 30rpx;
   overflow-y: auto;
   flex: 1;
+  min-height: 0;
 }
 
 .popup-loading,

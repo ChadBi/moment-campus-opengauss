@@ -1,5 +1,4 @@
 <view class="profile-page">
-  <view class="campus-page-heading">我的</view>
   <!-- ============== 未登录态：顶部显示「点击登录」引导卡片（经验 322067：单一 isLoggedIn 布尔驱动，不做占位补丁） ============== -->
   <block wx:if="{{!isLoggedIn}}">
     <view class="login-entry-card" bindtap="onGoLoginTap" hover-class="login-entry-card-hover" hover-stay-time="120">
@@ -7,7 +6,7 @@
         <icon name="user" size="56rpx" color="#ffffff" />
       </view>
       <view class="login-entry-text">
-        <text class="login-entry-title">点击登录</text>
+        <text class="login-entry-title">登录此刻校园</text>
         <text class="login-entry-desc">登录后可查看你的资料、帖子和浏览记录</text>
       </view>
       <view class="login-entry-arrow">
@@ -24,13 +23,12 @@
           </view>
           <text class="section-title">当前学校</text>
         </view>
-        <text class="section-count">{{schoolName}}</text>
       </view>
       <view class="membership-card current">
         <view class="membership-info">
           <text class="membership-name">{{schoolName || '加载中...'}}</text>
         </view>
-        <view class="membership-actions" bindtap="goToSchoolSelect">
+        <view class="membership-actions" role="button" bindtap="goToSchoolSelect" hover-class="campus-pressed">
           <text class="action-switch">切换学校</text>
         </view>
       </view>
@@ -88,7 +86,7 @@
           <text class="membership-name">{{schoolName || '加载中...'}}</text>
           <text wx:if="{{!isRegistrationSchool}}" class="membership-meta">浏览校区 · 切回注册学校可发布和互动</text>
         </view>
-        <view class="membership-actions" bindtap="goToSchoolSelect">
+        <view class="membership-actions" role="button" bindtap="goToSchoolSelect" hover-class="campus-pressed">
           <text class="action-switch">切换学校</text>
         </view>
       </view>
@@ -470,7 +468,7 @@
       <text class="settings-label">设置密码</text><icon name="chevron-right" size="32rpx" color="#9aabae" />
     </view>
     <view wx:if="{{isLoggedIn && educationEmail}}" class="settings-item danger" bindtap="onUnbindEducationEmailTap" hover-class="settings-item-hover" hover-stay-time="120">
-      <view class="settings-icon-wrap"><icon name="link-2" size="32rpx" color="#cd5852" /></view>
+      <view class="settings-icon-wrap"><icon name="link" size="32rpx" color="#cd5852" /></view>
       <text class="settings-label">解除认证邮箱绑定</text><icon name="chevron-right" size="32rpx" color="#9aabae" />
     </view>
     <view class="settings-item" bindtap="goToAgreement" hover-class="settings-item-hover" hover-stay-time="120">
@@ -508,9 +506,9 @@
   <view class="popup-container" catchtap="noop">
     <view class="popup-header">
       <text class="popup-title">编辑资料</text>
-      <view class="popup-close" bindtap="hideEditPopup" hover-class="popup-close-hover" hover-stay-time="120">
+      <button class="campus-icon-button popup-close" bindtap="hideEditPopup" hover-class="campus-pressed" aria-label="关闭编辑资料">
         <icon name="x" size="32rpx" color="#6a7d81" />
-      </view>
+      </button>
     </view>
     <view class="popup-body">
       <view class="form-item">
@@ -542,7 +540,7 @@
       <view class="popup-btn btn-cancel" bindtap="hideEditPopup" hover-class="popup-btn-hover" hover-stay-time="120">
         <text>取消</text>
       </view>
-      <view class="popup-btn btn-confirm" bindtap="saveEdit" hover-class="popup-btn-hover" hover-stay-time="120">
+      <view class="popup-btn btn-confirm" role="button" aria-disabled="{{savingProfile}}" bindtap="saveEdit" hover-class="popup-btn-hover" hover-stay-time="120">
         <text>{{savingProfile ? '保存中...' : '保存'}}</text>
       </view>
     </view>

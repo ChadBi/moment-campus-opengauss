@@ -69,9 +69,7 @@ Page({
   onLoad(options: any) {
     const id = Number(options && options.id)
     if (!id) {
-      this.setData({ loading: false, loadError: '参数错误' })
-      wx.showToast({ title: '参数错误', icon: 'none' })
-      setTimeout(() => wx.navigateBack(), 800)
+      this.setData({ loading: false, loadError: '此链接缺少帖子编号。' })
       return
     }
     this.setData({ postId: id })
@@ -109,8 +107,11 @@ Page({
       this.prefillForm(post)
     } catch (e: any) {
       this.setData({ loading: false, loadError: e.message || '加载失败' })
-      wx.showToast({ title: e.message || '加载失败', icon: 'none' })
     }
+  },
+
+  goToMyPosts() {
+    navigateToTab('/pages/profile/profile')
   },
 
   prefillForm(post: any) {

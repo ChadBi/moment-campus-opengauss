@@ -276,6 +276,10 @@ Page({
     wx.navigateTo({ url: '/subpackages/pages/school-select/school-select?mode=switch' })
   },
 
+  goToTopics() {
+    wx.navigateTo({ url: '/pages/topics/topics' })
+  },
+
   goToPublish() {
     if (requireLogin('登录后即可发布帖子')) wx.navigateTo({ url: '/pages/publish/publish' })
   },

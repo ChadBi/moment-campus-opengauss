@@ -8,30 +8,30 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding: 120rpx 40rpx;
+  padding: 56rpx 24rpx;
   text-align: center;
 }
 
 .empty-state-compact {
-  padding: 60rpx 40rpx;
+  padding: 36rpx 20rpx;
 }
 
 .empty-icon-wrap {
-  width: 144rpx;
-  height: 144rpx;
-  border-radius: 50%;
-  background: var(--mist);
+  width: 86rpx;
+  height: 86rpx;
+  border-radius: var(--radius-md);
+  background: var(--lake-light);
   border: 1rpx solid var(--ink-divider);
   display: flex;
   align-items: center;
   justify-content: center;
-  margin-bottom: 32rpx;
+  margin-bottom: 18rpx;
 }
 
 .empty-state-compact .empty-icon-wrap {
-  width: 96rpx;
-  height: 96rpx;
-  margin-bottom: 20rpx;
+  width: 68rpx;
+  height: 68rpx;
+  margin-bottom: 14rpx;
 }
 
 .empty-title {
@@ -60,8 +60,8 @@
 }
 
 .empty-action {
-  margin-top: 32rpx;
-  padding: 16rpx 40rpx;
+  margin-top: 20rpx;
+  padding: 16rpx 26rpx;
   background: var(--lake);
   color: #fff;
   border-radius: var(--radius-md);

@@ -1,5 +1,4 @@
 <view class="search-page">
-  <view class="campus-page-heading">搜索</view>
   <view class="mode-tabs" aria-label="搜索模式">
     <view class="campus-chip {{mode === 'normal' ? 'campus-chip-active' : ''}}" data-mode="normal" bindtap="onModeSwitch" role="button" aria-pressed="{{mode === 'normal'}}">
       <icon name="search" size="25rpx" color="{{mode === 'normal' ? '#ffffff' : '#3d5458'}}" />
@@ -12,7 +11,7 @@
   </view>
   <!-- ============== 顶部搜索框（对齐 Web SearchPage: icon 搜索框 + lake 按钮） ============== -->
   <view class="search-header">
-    <view class="search-input-wrap">
+    <view class="campus-field search-input-wrap">
       <icon name="search" size="32rpx" color="#6a7d81" />
       <input
         class="search-input"
@@ -24,11 +23,11 @@
         bindinput="onInput"
         bindconfirm="onConfirmSearch"
       />
-      <view wx:if="{{keyword}}" class="clear-btn" bindtap="onClearInput" hover-class="clear-btn-hover" hover-stay-time="120">
+      <view wx:if="{{keyword}}" class="campus-icon-button clear-btn" role="button" aria-label="清除搜索" bindtap="onClearInput" hover-class="clear-btn-hover" hover-stay-time="120">
         <icon name="x" size="32rpx" color="#6a7d81" />
       </view>
     </view>
-    <view class="search-btn {{searching ? 'disabled' : ''}}" bindtap="onSearch" hover-class="search-btn-hover" hover-stay-time="120">
+    <view class="campus-action campus-action-warm search-btn" bindtap="onSearch" role="button" aria-disabled="{{searching}}" hover-class="campus-pressed">
       <text>{{searching ? '搜索中' : '搜索'}}</text>
     </view>
   </view>

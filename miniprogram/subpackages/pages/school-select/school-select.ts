@@ -9,7 +9,6 @@ interface SchoolView {
   id: number
   code: string
   name: string
-  logo_url?: string
   description?: string
   province?: string
   city?: string
@@ -19,6 +18,7 @@ interface SchoolView {
   is_active: boolean
   logoUrl: string
   logoText: string
+  region: string
   selected: boolean
 }
 
@@ -30,7 +30,6 @@ function getSchoolLogoText(name: string, code: string): string {
 
 Page({
   data: {
-    mode: '' as string,
     schools: [] as SchoolView[],
     filteredSchools: [] as SchoolView[],
     searchQuery: '' as string,
@@ -38,15 +37,15 @@ Page({
     selectedCode: '' as string,
     selectedName: '' as string,
     currentCode: '',
+    currentName: '',
     readOnlySelection: false,
-    loading: false,
+    loading: true,
     loadError: '',
     submitting: false,
   },
 
-  async onLoad(options: any) {
-    const mode = options && options.mode ? options.mode : ''
-    this.setData({ mode })
+  async onLoad(options?: { mode?: string }) {
+    if (options?.mode === 'switch') wx.setNavigationBarTitle({ title: '切换学校' })
     await this.loadSchools()
   },
 
@@ -55,18 +54,20 @@ Page({
     try {
       const res = await listSchools()
       const currentCode = campusStore.getState().schoolCode
-      const current = res.find(school => school.code === currentCode)
       const schools: SchoolView[] = res.filter(school => school.is_active).map(s => ({
         ...s,
         logoUrl: resolveImageUrl(s.logo_url),
         logoText: getSchoolLogoText(s.name, s.code),
+        region: [...new Set([s.province, s.city].filter(Boolean))].join(' · '),
         selected: s.code === currentCode,
       }))
+      const current = schools.find(school => school.code === currentCode)
       this.setData({
         schools,
         filteredSchools: schools,
         searchQuery: '',
         currentCode,
+        currentName: current?.name || '',
         selectedId: current?.id || 0,
         selectedCode: (current && current.code) || '',
         selectedName: (current && current.name) || '',
@@ -79,19 +80,20 @@ Page({
   },
 
   onSearchInput(e: any) {
-    const searchQuery = String(e?.detail?.value || '').trim().toLowerCase()
+    const searchQuery = String(e?.detail?.value || '')
     const filteredSchools = this.filterSchools(searchQuery)
     this.setData({ searchQuery, filteredSchools })
   },
 
   filterSchools(searchQuery: string, schools = this.data.schools): SchoolView[] {
-    if (!searchQuery) return schools
+    const terms = searchQuery.toLowerCase().trim().split(/\s+/).filter(Boolean)
+    if (!terms.length) return schools
     return schools.filter(school => {
       const searchable = [school.name, school.code, school.province, school.city, school.description]
         .filter(Boolean)
         .join(' ')
         .toLowerCase()
-      return searchable.includes(searchQuery)
+      return terms.every(term => searchable.includes(term))
     })
   },
 
@@ -99,7 +101,14 @@ Page({
     this.setData({ searchQuery: '', filteredSchools: this.data.schools })
   },
 
+  onEmptyAction() {
+    if (this.data.searchQuery) this.clearSearch()
+    else void this.loadSchools()
+  },
+
   onSelectSchool(e: any) {
+    if (this.data.submitting) return
+    wx.hideKeyboard({ fail: () => {} })
     const id = Number(e.currentTarget.dataset.id)
     const schools = this.data.schools.map(s => ({
       ...s,
@@ -131,31 +140,27 @@ Page({
     this.setData({ submitting: true })
     try {
       const oldState = campusStore.getState()
+      const selected = this.data.schools.find(item => item.code === code)
+      if (!selected) throw new Error('学校信息不存在，请重新选择')
 
       // 游客切换的是本地浏览租户，不创建/修改账号学校绑定。
       const authState = authStore.getState()
       if (!authState.isLoggedIn) {
-        const school = this.data.schools.find(item => item.code === code)
-        if (!school) throw new Error('学校信息不存在，请重新选择')
         clearSchoolCache(oldState.schoolCode)
-        campusStore.setSchool(school)
+        campusStore.setSchool(selected)
         wx.showToast({ title: '浏览学校已切换', icon: 'success' })
-        setTimeout(() => {
-          wx.navigateBack({ delta: 1 })
-        }, 500)
+        wx.navigateBack({ delta: 1 })
         return
       }
 
       await joinSchool(code)
-      const school = await getCurrentSchool(code)
+      const school = await getCurrentSchool(code).catch(() => selected)
       clearSchoolCache(oldState.schoolCode)
       campusStore.setSchool(school)
       const user = authState.user
       if (user) authStore.setUser({ ...user, school_id: school.id })
       wx.showToast({ title: '切换成功', icon: 'success' })
-      setTimeout(() => {
-        wx.navigateBack({ delta: 1 })
-      }, 600)
+      wx.navigateBack({ delta: 1 })
     } catch (e: any) {
       wx.showToast({ title: e.message || '切换失败', icon: 'none' })
     } finally {
