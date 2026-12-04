@@ -15,6 +15,7 @@ import { Badge } from '../components/ui/Badge';
 import { Button } from '../components/ui/Button';
 import { Input } from '../components/ui/Input';
 import { Loading } from '../components/ui/Loading';
+import { RichAnswerView } from '../components/search/RichAnswerView';
 import { MapPin, Clock, Search, Sparkles, SlidersHorizontal, X, ChevronDown, Map as MapIcon, AlertCircle, RefreshCw, Wand2, Lightbulb, History, Trash2, Bot, CheckCircle2, FileText, Loader2 } from 'lucide-react';
 import { useCampusStore } from '../store/useCampusStore';
 import { useUIStore } from '../store/useUIStore';
@@ -1243,14 +1244,16 @@ const SearchPage: React.FC = () => {
             </div>
           )}
 
-          {/* 打字机流式回答正文 */}
+          {/* 打字机流式回答正文（Markdown 排版 + 可点击引用链接） */}
           {aiAnswer ? (
-            <div className="text-[13.5px] text-ink leading-[1.7] whitespace-pre-wrap">
-              {aiAnswer}
-              {aiStreaming && (
-                <span className="inline-block w-1.5 h-4 ml-0.5 align-middle bg-lake animate-pulse" />
-              )}
-            </div>
+            <RichAnswerView
+              content={aiAnswer}
+              streaming={aiStreaming}
+              citations={aiCitations}
+              posts={posts}
+              onNavigatePost={(postId) => navigate(`/posts/${postId}`)}
+              onNavigateLocation={(locId) => navigate(`/locations?location=${locId}`)}
+            />
           ) : (
             aiStreaming && (
               <div className="space-y-2 py-1">
