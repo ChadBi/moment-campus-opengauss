@@ -139,25 +139,6 @@ Page({
     })
   },
 
-  onClearInput() {
-    this.setData({
-      keyword: '',
-      hasSearched: false,
-      locationMatches: [],
-      results: [],
-      searchError: '',
-      total: 0,
-      aiIntent: '',
-      aiReasons: [],
-      aiAnswer: '',
-      aiSuggestions: [],
-      aiMatchReasons: {},
-      aiFallback: false,
-      aiFallbackReason: '',
-      aiQuery: '',
-    })
-  },
-
   // 点击历史/热门标签
   onTagTap(e: any) {
     const keyword = e.currentTarget.dataset.keyword

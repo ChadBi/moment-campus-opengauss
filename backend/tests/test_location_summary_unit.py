@@ -86,6 +86,6 @@ def test_snapshot_hash_is_stable_for_same_payload():
 def test_location_summary_disables_deepseek_thinking_mode():
     options = _location_summary_ai_options()
     assert options.temperature == 0.1
-    assert options.max_tokens == 1500
+    assert options.max_tokens == 120000
     assert options.timeout == 60.0
     assert options.thinking is False

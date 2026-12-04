@@ -534,7 +534,7 @@ const SearchPageContent: React.FC = () => {
           },
           controller.signal
         );
-      } catch (err: unknown) {
+      } catch {
         if (controller.signal.aborted) return;
         // 流式异常时无缝回退普通 POST /search/ai
         try {
