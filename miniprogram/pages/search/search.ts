@@ -33,6 +33,8 @@ Page({
     // AI 分析
     aiIntent: '' as string,
     aiReasons: [] as string[],
+    aiAnswer: '' as string,
+    aiSuggestions: [] as string[],
     aiMatchReasons: {} as Record<string, string[]>,
     aiFallback: false,
     aiFallbackReason: '',
@@ -100,6 +102,8 @@ Page({
       total: 0,
       aiIntent: '',
       aiReasons: [],
+      aiAnswer: '',
+      aiSuggestions: [],
       aiMatchReasons: {},
       aiFallback: false,
       aiFallbackReason: '',
@@ -114,6 +118,8 @@ Page({
       total: 0,
       aiIntent: '',
       aiReasons: [],
+      aiAnswer: '',
+      aiSuggestions: [],
       aiMatchReasons: {},
     })
   },
@@ -172,6 +178,8 @@ Page({
       page: 1,
       aiIntent: '',
       aiReasons: [],
+      aiAnswer: '',
+      aiSuggestions: [],
       aiMatchReasons: {},
       aiFallback: false,
       aiFallbackReason: '',
@@ -221,6 +229,8 @@ Page({
     const intent = res && res.intent
     const intentText = intent && (intent.intent || '') || ''
     const intentReasons = (intent && intent.reasons) || []
+    const answerText = (res && res.answer) || ''
+    const suggestions = (res && res.suggestions) || []
     const fallback = !!(res && res.fallback)
     const fallbackReason = (res && res.fallback_reason) || ''
 
@@ -231,6 +241,8 @@ Page({
       page,
       aiIntent: intentText,
       aiReasons: intentReasons,
+      aiAnswer: page === 1 ? answerText : this.data.aiAnswer,
+      aiSuggestions: page === 1 ? suggestions : this.data.aiSuggestions,
       aiMatchReasons: matchReasons,
       aiFallback: fallback,
       aiFallbackReason: fallbackReason,

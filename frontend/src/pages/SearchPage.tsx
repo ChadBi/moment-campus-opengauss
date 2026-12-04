@@ -1,8 +1,10 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { searchApi, type SearchSort, type SearchStatusFilter } from '../services/search';
 import { categoriesApi, type CategoryListItem, type LocationListItem } from '../services/categories';
 import type {
+  AIAgentStep,
+  AICitation,
   AISearchIntent,
   AISearchOverrides,
   AISearchResponse,
@@ -13,7 +15,7 @@ import { Badge } from '../components/ui/Badge';
 import { Button } from '../components/ui/Button';
 import { Input } from '../components/ui/Input';
 import { Loading } from '../components/ui/Loading';
-import { MapPin, Clock, Search, Sparkles, SlidersHorizontal, X, ChevronDown, Map as MapIcon, AlertCircle, RefreshCw, Wand2, Lightbulb, History, Trash2 } from 'lucide-react';
+import { MapPin, Clock, Search, Sparkles, SlidersHorizontal, X, ChevronDown, Map as MapIcon, AlertCircle, RefreshCw, Wand2, Lightbulb, History, Trash2, Bot, CheckCircle2, FileText, Loader2 } from 'lucide-react';
 import { useCampusStore } from '../store/useCampusStore';
 import { useUIStore } from '../store/useUIStore';
 import { formatRelativeTime as formatDate } from '../utils/date';
@@ -219,6 +221,14 @@ const SearchPage: React.FC = () => {
   // AI 是否已降级为普通搜索
   const [aiFallback, setAiFallback] = useState(false);
   const [aiFallbackReason, setAiFallbackReason] = useState<string | null>(null);
+  // AI Agent 回答与流式状态
+  const [aiAnswer, setAiAnswer] = useState('');
+  const [aiStreaming, setAiStreaming] = useState(false);
+  const [aiSuggestions, setAiSuggestions] = useState<string[]>([]);
+  const [aiCitations, setAiCitations] = useState<AICitation[]>([]);
+  const [aiAgentSteps, setAiAgentSteps] = useState<AIAgentStep[]>([]);
+  const [showAgentSteps, setShowAgentSteps] = useState(false);
+  const streamAbortRef = useRef<AbortController | null>(null);
   // 展开匹配理由的 post_id 集合
   const [expandedReasons, setExpandedReasons] = useState<Set<number>>(new Set());
 
@@ -443,12 +453,127 @@ const SearchPage: React.FC = () => {
     [buildParams, showToast, syncUrlParams, recordRecentSearch, keyword]
   );
 
+  const runAiStreamSearch = useCallback(
+    async (queryText: string) => {
+      const q = queryText.trim();
+      if (!q) return;
+      streamAbortRef.current?.abort();
+      const controller = new AbortController();
+      streamAbortRef.current = controller;
+
+      setLoading(true);
+      setError(null);
+      setAiAnswer('');
+      setAiStreaming(true);
+      setAiSuggestions([]);
+      setAiCitations([]);
+      setAiAgentSteps([]);
+      setAiIntent(null);
+      setAiMatchReasons({});
+      setAiScores({});
+      setAiFallback(false);
+      setAiFallbackReason(null);
+
+      try {
+        await searchApi.aiSearchStream(
+          { query: q, page: 1, page_size: PAGE_SIZE },
+          {
+            onStep: (step) => {
+              setAiAgentSteps((prev) => {
+                const others = prev.filter((s) => !(s.step === step.step && s.tool === step.tool));
+                return [...others, step];
+              });
+            },
+            onResults: (data) => {
+              setPosts(data.items);
+              setTotal(data.total);
+              setTotalPages(data.total_pages);
+              setHasMore(data.has_more);
+              setPage(data.page);
+              setSearched(true);
+              setLoading(false);
+              setAiIntent(data.intent ?? null);
+              setAiMatchReasons(data.match_reasons ?? {});
+              setAiScores(data.scores ?? {});
+              setAiFallback(data.fallback ?? false);
+              setAiFallbackReason(data.fallback_reason ?? null);
+              if (data.agent_steps && data.agent_steps.length > 0) {
+                setAiAgentSteps(data.agent_steps);
+              }
+            },
+            onDelta: (chunk) => {
+              setAiAnswer((prev) => prev + chunk);
+            },
+            onDone: (done) => {
+              setAiStreaming(false);
+              if (typeof done.answer === 'string' && done.answer.length > 0) {
+                setAiAnswer(done.answer);
+              }
+              setAiSuggestions(done.suggestions ?? []);
+              setAiCitations(done.citations ?? []);
+              syncUrlParams();
+              recordRecentSearch(q, 'ai');
+            },
+          },
+          controller.signal
+        );
+      } catch (err: unknown) {
+        if (controller.signal.aborted) return;
+        // 流式异常时无缝回退普通 POST /search/ai
+        try {
+          const data: AISearchResponse = await searchApi.aiSearch({
+            query: q,
+            page: 1,
+            page_size: PAGE_SIZE,
+          });
+          setPosts(data.items);
+          setTotal(data.total);
+          setTotalPages(data.total_pages);
+          setHasMore(data.has_more);
+          setPage(data.page);
+          setSearched(true);
+          setAiIntent(data.intent ?? null);
+          setAiMatchReasons(data.match_reasons ?? {});
+          setAiScores(data.scores ?? {});
+          setAiFallback(data.fallback ?? false);
+          setAiFallbackReason(data.fallback_reason ?? null);
+          setAiAnswer(data.answer ?? '');
+          setAiSuggestions(data.suggestions ?? []);
+          setAiCitations(data.citations ?? []);
+          setAiAgentSteps(data.agent_steps ?? []);
+          syncUrlParams();
+          recordRecentSearch(q, 'ai');
+        } catch (fallbackErr: unknown) {
+          const e = fallbackErr as { response?: { data?: { detail?: string } }; message?: string };
+          const msg = e?.response?.data?.detail || e?.message || 'AI 搜索失败，请稍后重试';
+          setError(msg);
+          showToast(msg, 'error');
+          setPosts([]);
+          setTotal(0);
+          setTotalPages(0);
+          setHasMore(false);
+        }
+      } finally {
+        if (!controller.signal.aborted) {
+          setLoading(false);
+          setLoadingMore(false);
+          setAiStreaming(false);
+        }
+      }
+    },
+    [showToast, syncUrlParams, recordRecentSearch]
+  );
+
   // ===== AI 搜索执行 =====
   const doAiSearch = useCallback(
     async (pageOverride: number = 1, append: boolean = false) => {
       const query = aiQuery.trim();
       if (!query) {
         showToast('请输入搜索内容', 'warning');
+        return;
+      }
+      if (!append && !aiEdited && pageOverride === 1) {
+        await runAiStreamSearch(query);
         return;
       }
       if (append) {
@@ -477,8 +602,16 @@ const SearchPage: React.FC = () => {
         const data: AISearchResponse = await searchApi.aiSearch(payload);
         if (append) {
           setPosts((prev) => [...prev, ...data.items]);
+          setAiMatchReasons((prev) => ({ ...prev, ...(data.match_reasons ?? {}) }));
+          setAiScores((prev) => ({ ...prev, ...(data.scores ?? {}) }));
         } else {
           setPosts(data.items);
+          setAiMatchReasons(data.match_reasons ?? {});
+          setAiScores(data.scores ?? {});
+          setAiAnswer(data.answer ?? '');
+          setAiSuggestions(data.suggestions ?? []);
+          setAiCitations(data.citations ?? []);
+          setAiAgentSteps(data.agent_steps ?? []);
         }
         setTotal(data.total);
         setTotalPages(data.total_pages);
@@ -487,8 +620,6 @@ const SearchPage: React.FC = () => {
         setSearched(true);
         // 更新 AI 元数据
         setAiIntent(data.intent ?? null);
-        setAiMatchReasons(data.match_reasons ?? {});
-        setAiScores(data.scores ?? {});
         setAiFallback(data.fallback ?? false);
         setAiFallbackReason(data.fallback_reason ?? null);
         // 切换为普通搜索模式时不清空这些状态，但切回 AI 时由本次结果覆盖
@@ -513,7 +644,7 @@ const SearchPage: React.FC = () => {
         setLoadingMore(false);
       }
     },
-    [aiQuery, aiEdited, aiOverrides, showToast, syncUrlParams, recordRecentSearch]
+    [aiQuery, aiEdited, aiOverrides, runAiStreamSearch, showToast, syncUrlParams, recordRecentSearch]
   );
 
   // ===== 统一搜索入口（按模式分发） =====
@@ -555,6 +686,7 @@ const SearchPage: React.FC = () => {
 
   // ===== 重置筛选 =====
   const handleReset = () => {
+    streamAbortRef.current?.abort();
     setKeyword('');
     setCategoryId(null);
     setLocationId(null);
@@ -570,6 +702,11 @@ const SearchPage: React.FC = () => {
     setAiScores({});
     setAiFallback(false);
     setAiFallbackReason(null);
+    setAiAnswer('');
+    setAiStreaming(false);
+    setAiSuggestions([]);
+    setAiCitations([]);
+    setAiAgentSteps([]);
     setExpandedReasons(new Set());
     setPosts([]);
     setTotal(0);
@@ -635,36 +772,13 @@ const SearchPage: React.FC = () => {
   };
 
   const doAiSearchWithTag = async (tag: string) => {
-    setLoading(true);
-    setError(null);
-    try {
-      const data = await searchApi.aiSearch({ query: tag, page: 1, page_size: PAGE_SIZE });
-      setPosts(data.items);
-      setTotal(data.total);
-      setTotalPages(data.total_pages);
-      setHasMore(data.has_more);
-      setPage(data.page);
-      setSearched(true);
-      setAiIntent(data.intent ?? null);
-      setAiMatchReasons(data.match_reasons ?? {});
-      setAiScores(data.scores ?? {});
-      setAiFallback(data.fallback ?? false);
-      setAiFallbackReason(data.fallback_reason ?? null);
-      syncUrlParams();
-    } catch (err: unknown) {
-      const e = err as { response?: { data?: { detail?: string } }; message?: string };
-      const msg = e?.response?.data?.detail || e?.message || 'AI 搜索失败，请稍后重试';
-      setError(msg);
-      showToast(msg, 'error');
-      setPosts([]);
-    } finally {
-      setLoading(false);
-    }
+    await runAiStreamSearch(tag);
   };
 
   // ===== 切换模式 =====
   const handleModeChange = (nextMode: SearchMode) => {
     if (nextMode === mode) return;
+    streamAbortRef.current?.abort();
     setMode(nextMode);
     // 切换模式时清空结果与 AI 状态，保留各自输入
     setPosts([]);
@@ -678,6 +792,11 @@ const SearchPage: React.FC = () => {
     setAiScores({});
     setAiFallback(false);
     setAiFallbackReason(null);
+    setAiAnswer('');
+    setAiStreaming(false);
+    setAiSuggestions([]);
+    setAiCitations([]);
+    setAiAgentSteps([]);
     setAiEdited(false);
     setAiOverrides({});
     setExpandedReasons(new Set());
@@ -1072,6 +1191,121 @@ const SearchPage: React.FC = () => {
               应用筛选
             </Button>
           </div>
+        </div>
+      )}
+
+      {/* AI Agent 检索轨迹 & 智能回答卡片（支持 SSE 流式打字机） */}
+      {mode === 'ai' && (aiStreaming || aiAnswer || aiAgentSteps.length > 0) && (
+        <div className="bg-paper rounded-[16px] border border-lake/25 p-4 shadow-sm mb-3">
+          <div className="flex items-center justify-between gap-2 mb-2.5">
+            <div className="flex items-center gap-2">
+              <div className="w-6 h-6 rounded-full bg-lake/12 flex items-center justify-center text-lake">
+                <Bot size={14} />
+              </div>
+              <span className="text-xs font-semibold text-ink">AI 智能解答与建议</span>
+              {aiStreaming && (
+                <span className="inline-flex items-center gap-1 text-[11px] text-lake bg-lake/10 px-2 py-0.5 rounded-full">
+                  <Loader2 size={10} className="animate-spin" />
+                  {aiAnswer ? '正在输出建议...' : 'Agent 检索核对中...'}
+                </span>
+              )}
+            </div>
+            {aiAgentSteps.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setShowAgentSteps((v) => !v)}
+                className="text-[11px] text-ink-muted hover:text-lake inline-flex items-center gap-1 transition-colors"
+              >
+                <CheckCircle2 size={11} className="text-lake" />
+                已完成 {aiAgentSteps.length} 步检索
+                <ChevronDown
+                  size={11}
+                  className={`transition-transform ${showAgentSteps ? 'rotate-180' : ''}`}
+                />
+              </button>
+            )}
+          </div>
+
+          {/* Agent 实时检索步骤轨迹 */}
+          {aiAgentSteps.length > 0 && (showAgentSteps || (aiStreaming && !aiAnswer)) && (
+            <div className="mb-3 p-2.5 rounded-[12px] bg-mist/60 border border-line/40 space-y-1.5">
+              {aiAgentSteps.map((st, idx) => (
+                <div key={`${st.step}-${st.tool}-${idx}`} className="flex items-center gap-2 text-[11px] text-ink-sub">
+                  {st.status === 'running' && aiStreaming ? (
+                    <Loader2 size={11} className="text-lake animate-spin flex-shrink-0" />
+                  ) : (
+                    <CheckCircle2 size={11} className="text-lake flex-shrink-0" />
+                  )}
+                  <span className="font-medium text-ink">{st.label}</span>
+                  {st.detail && <span className="text-ink-muted truncate">· {st.detail}</span>}
+                </div>
+              ))}
+            </div>
+          )}
+
+          {/* 打字机流式回答正文 */}
+          {aiAnswer ? (
+            <div className="text-[13.5px] text-ink leading-[1.7] whitespace-pre-wrap">
+              {aiAnswer}
+              {aiStreaming && (
+                <span className="inline-block w-1.5 h-4 ml-0.5 align-middle bg-lake animate-pulse" />
+              )}
+            </div>
+          ) : (
+            aiStreaming && (
+              <div className="space-y-2 py-1">
+                <div className="h-3 bg-mist rounded w-5/6 animate-pulse" />
+                <div className="h-3 bg-mist rounded w-2/3 animate-pulse" />
+              </div>
+            )
+          )}
+
+          {/* 可点击引用来源 */}
+          {!aiStreaming && aiCitations.length > 0 && (
+            <div className="mt-3 pt-2.5 border-t border-line/40 flex flex-wrap items-center gap-1.5">
+              <span className="text-[11px] text-ink-muted mr-1">参考来源:</span>
+              {aiCitations.map((c) => (
+                <button
+                  key={`${c.type}-${c.id}`}
+                  type="button"
+                  onClick={() =>
+                    navigate(c.type === 'location' ? `/locations?location=${c.id}` : `/posts/${c.id}`)
+                  }
+                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-lake/10 hover:bg-lake/20 text-lake text-[11px] font-medium transition-colors max-w-[220px]"
+                  title={c.title}
+                >
+                  {c.type === 'location' ? (
+                    <MapPin size={10} className="flex-shrink-0" />
+                  ) : (
+                    <FileText size={10} className="flex-shrink-0" />
+                  )}
+                  <span className="truncate">{c.title}</span>
+                </button>
+              ))}
+            </div>
+          )}
+
+          {/* 后续建议 / 追问 Chip */}
+          {!aiStreaming && aiSuggestions.length > 0 && (
+            <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+              <span className="text-[11px] text-ink-muted mr-1">继续探索:</span>
+              {aiSuggestions.map((sug, idx) => (
+                <button
+                  key={idx}
+                  type="button"
+                  onClick={() => {
+                    setAiQuery(sug);
+                    setAiEdited(false);
+                    setAiOverrides({});
+                    void runAiStreamSearch(sug);
+                  }}
+                  className="px-2.5 py-1 rounded-full bg-lamp/10 hover:bg-lamp/20 text-ink-sub hover:text-ink text-[11px] transition-colors"
+                >
+                  {sug}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
       )}
 

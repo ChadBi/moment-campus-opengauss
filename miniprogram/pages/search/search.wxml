@@ -111,14 +111,32 @@
   <!-- ============== 搜索结果 ============== -->
   <view wx:if="{{hasSearched && !searching}}" class="results-wrap">
     <!-- AI 分析卡片（对齐 Web: bg-lake/10 + Sparkles icon） -->
-    <view wx:if="{{mode === 'ai' && (aiIntent || aiReasons.length > 0)}}" class="ai-card">
+    <view wx:if="{{mode === 'ai' && (aiAnswer || aiIntent || aiReasons.length > 0)}}" class="ai-card">
       <view class="ai-card-header">
         <icon name="sparkles" size="28rpx" color="#174d5e" />
-        <text class="ai-card-title">AI 分析</text>
+        <text class="ai-card-title">AI 智能解答与分析</text>
       </view>
       <view wx:if="{{aiFallback}}" class="ai-fallback-tip">
         <icon name="alert-circle" size="24rpx" color="#cc5f30" />
         <text>{{aiFallbackReason || 'AI 暂不可用，已降级普通搜索'}}</text>
+      </view>
+      <view wx:if="{{aiAnswer}}" class="ai-row">
+        <text class="ai-label">AI 回答与建议</text>
+        <text class="ai-intent" user-select="{{true}}">{{aiAnswer}}</text>
+      </view>
+      <view wx:if="{{aiSuggestions.length > 0}}" class="ai-row">
+        <text class="ai-label">继续探索</text>
+        <view class="tag-cloud">
+          <view
+            wx:for="{{aiSuggestions}}"
+            wx:key="*this"
+            class="tag tag-history"
+            data-keyword="{{item}}"
+            bindtap="onTagTap"
+          >
+            <text>{{item}}</text>
+          </view>
+        </view>
       </view>
       <view wx:if="{{aiIntent}}" class="ai-row">
         <text class="ai-label">意图分析</text>

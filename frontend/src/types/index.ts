@@ -641,6 +641,22 @@ export interface AISearchRequest {
   page_size?: number;
 }
 
+/** AI 回答引用来源 */
+export interface AICitation {
+  type: 'post' | 'location';
+  id: number;
+  title: string;
+}
+
+/** Agent 检索轨迹步骤 */
+export interface AIAgentStep {
+  step: number;
+  tool: string;
+  label: string;
+  detail?: string | null;
+  status: string;
+}
+
 /** AI 搜索响应（POST /search/ai 返回结构） */
 export interface AISearchResponse {
   items: PostListItem[];
@@ -652,6 +668,10 @@ export interface AISearchResponse {
   intent?: AISearchIntent | null;
   match_reasons: Record<number, string[]>;
   scores: Record<number, number>;
+  answer?: string | null;
+  suggestions?: string[];
+  citations?: AICitation[];
+  agent_steps?: AIAgentStep[];
   fallback: boolean;
   fallback_reason?: string | null;
   ai_log_id?: number | null;

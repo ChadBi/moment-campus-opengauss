@@ -67,11 +67,11 @@ class Settings(BaseSettings):
     # OpenAI API Base URL（可选，用于兼容代理/自建网关）
     AI_API_BASE: str = ""
     # 模型名
-    AI_MODEL: str = "gpt-4o-mini"
+    AI_MODEL: str = "deepseek-flash"
     # 超时（秒，单次请求）
-    AI_TIMEOUT: float = 15.0
+    AI_TIMEOUT: float = 30.0
     # 单次请求最大输出 Token
-    AI_MAX_TOKENS: int = 1024
+    AI_MAX_TOKENS: int = 120000
     # 最大重试次数（指数退避：1s, 2s, 4s）；不含首次调用
     AI_MAX_RETRIES: int = 3
     # 熔断：连续失败次数达到阈值后熔断

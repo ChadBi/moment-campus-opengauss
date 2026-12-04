@@ -14,6 +14,7 @@ from sqlalchemy.orm import joinedload
 from app.ai.location_summary import LOCATION_SUMMARY_SCHEMA
 from app.ai.provider import AIInvokeOptions, AIProvider
 from app.ai.service import invoke_ai
+from app.config import settings
 from app.core.exceptions import BadRequestException, NotFoundException
 from app.core.tenant import TenantContext, check_resource_in_tenant
 from app.core.identity_mask import should_reveal_identity
@@ -358,7 +359,7 @@ def _location_summary_ai_options() -> AIInvokeOptions:
     """地点摘要使用非思考模式，避免推理占满输出 token 后没有最终 JSON。"""
     return AIInvokeOptions(
         temperature=0.1,
-        max_tokens=1500,
+        max_tokens=settings.AI_MAX_TOKENS,
         timeout=60.0,
         thinking=False,
     )

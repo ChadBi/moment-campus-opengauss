@@ -14,7 +14,7 @@
 """
 from __future__ import annotations
 
-from typing import Optional, List, Any
+from typing import Optional, List, Any, Literal
 from datetime import datetime
 
 from pydantic import BaseModel, Field, ConfigDict
@@ -97,6 +97,22 @@ class AISearchResultItem(BaseModel):
     match_reasons: List[str] = Field(default_factory=list, description="本条匹配理由（多条）")
 
 
+class AICitation(BaseModel):
+    """AI 回答引用来源（严格来自检索命中的校内真实帖子/地点）。"""
+    type: Literal["post", "location"]
+    id: int
+    title: str
+
+
+class AIAgentStep(BaseModel):
+    """Agent 自主检索步骤轨迹（便于前端透明展示）。"""
+    step: int
+    tool: str
+    label: str
+    detail: Optional[str] = None
+    status: str = "done"
+
+
 class AISearchResponse(BaseModel):
     """AI 搜索响应。
 
@@ -117,6 +133,10 @@ class AISearchResponse(BaseModel):
     scores: dict[int, float] = Field(
         default_factory=dict, description="post_id → 确定性分数（前端用于排序展示）"
     )
+    answer: Optional[str] = Field(None, description="AI 基于真实检索证据生成的总结与建议")
+    suggestions: List[str] = Field(default_factory=list, description="AI 建议的后续行动或追问")
+    citations: List[AICitation] = Field(default_factory=list, description="AI 回答引用的站内真实帖子/地点")
+    agent_steps: List[AIAgentStep] = Field(default_factory=list, description="Agent 检索过程轨迹")
     fallback: bool = Field(False, description="是否已降级为普通搜索")
     fallback_reason: Optional[str] = Field(None, description="降级原因（可向用户展示）")
     ai_log_id: Optional[int] = Field(None, description="AI 调用日志 ID")
