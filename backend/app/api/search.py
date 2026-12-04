@@ -1,4 +1,5 @@
 from fastapi import APIRouter, Depends, Query, Request
+from fastapi.responses import StreamingResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, func, or_, and_
 from sqlalchemy.orm import selectinload, joinedload
@@ -19,7 +20,7 @@ from app.schemas.search import AISearchRequest, AISearchResponse
 from app.core.exceptions import NotFoundException
 from app.core.tenant import TenantContext, get_tenant_context
 from app.core.identity_mask import apply_author_mask
-from app.services.ai_search import execute_ai_search
+from app.services.search_agent import execute_agent_search, stream_agent_search
 
 router = APIRouter(tags=["搜索"])
 
@@ -94,6 +95,7 @@ async def search_posts(
         Post.is_deleted == False,
         Post.status.in_(visible_statuses),
         Post.school_id == tenant.school_id,
+        Post.invalid_count <= Post.valid_count,
     )
 
     # 关键词搜索（多字段模糊匹配）
@@ -204,7 +206,7 @@ async def ai_search_posts(
     限流：RateLimitMiddleware 已对 POST /api/v1/search/ai 配置 10 次/分钟。
     """
     trace_id = getattr(request.state, "request_id", "") or None
-    response = await execute_ai_search(
+    response = await execute_agent_search(
         request=payload,
         tenant=tenant,
         db=db,
@@ -226,3 +228,28 @@ async def ai_search_posts(
             await db.rollback()
 
     return response
+
+
+@router.post("/search/ai/stream", summary="AI Agent 搜索（SSE 流式打字机输出）")
+async def ai_search_posts_stream(
+    payload: AISearchRequest,
+    request: Request,
+    current_user: Optional[User] = Depends(get_current_user_optional),
+    tenant: TenantContext = Depends(get_tenant_context),
+):
+    """AI Agent 搜索 SSE 流式接口：实时推送检索轨迹、帖子结果及打字机问答回复。"""
+    trace_id = getattr(request.state, "request_id", "") or None
+    return StreamingResponse(
+        stream_agent_search(
+            request=payload,
+            tenant=tenant,
+            user=current_user,
+            trace_id=trace_id,
+        ),
+        media_type="text/event-stream",
+        headers={
+            "Cache-Control": "no-cache, no-transform",
+            "Connection": "keep-alive",
+            "X-Accel-Buffering": "no",
+        },
+    )

@@ -31,6 +31,7 @@ from app.ai.exceptions import OUTPUT_STATUS_SUCCESS
 from app.ai.provider import AIInvokeOptions, AIProvider
 from app.ai.schemas import SEARCH_INTENT_SCHEMA
 from app.ai.service import invoke_ai, update_invocation_result
+from app.config import settings
 from app.core.tenant import TenantContext
 from app.models.category import Category
 from app.models.location import Location
@@ -128,6 +129,9 @@ _STOP_WORDS = {
     "想", "找", "求", "要", "需要", "希望", "喜欢", "觉得", "知道", "告诉", "推荐", "介绍",
     # 时间词（应放入 date_from/date_to，不进 keyword）
     "今天", "昨天", "明天", "后天", "前天", "本周", "下周", "这周", "上周", "最近", "现在", "目前",
+    "晚上", "早上", "上午", "中午", "下午", "傍晚", "深夜", "半夜", "凌晨", "夜间",
+    "十点", "九点", "八点", "七点", "十一点", "十二点", "几点", "以后", "之后", "之前", "以前",
+    "还能", "可以", "怎么去", "哪儿有", "哪里有", "能", "还", "后", "前", "去", "到",
     # 量词/代词
     "个", "些", "点", "下", "种", "类",
     # 礼貌用语
@@ -214,7 +218,7 @@ def _build_prompt(
   "filters": {{
     "keyword": "用于检索的核心关键词（提取实体名词与场景词，去除停用词/疑问词/语气词；可空）",
     "category": "分类名称（必须从下方分类白名单中选取；用户未明确则填 null）",
-    "sort": "排序方式：latest（最新）/ hottest（最热）/ active（综合活动）/ relevance（相关度）；默认 latest",
+    "sort": "排序方式：relevance（相关度）/ latest（最新）/ hottest（最热）/ active（综合活动）；除非用户明确要求最新/刚发/最热，否则默认 relevance",
     "date_from": "起始日期 ISO 字符串（如 2026-07-01T00:00:00）；用户提到时间范围时填，否则 null",
     "date_to": "截止日期 ISO 字符串；用户提到时间范围时填，否则 null",
     "map_bounds": {{"north": 数字, "south": 数字, "east": 数字, "west": 数字}}
@@ -422,6 +426,7 @@ async def _query_posts(
         Post.status == "published",
         Post.school_id == school_id,
         or_(Post.expire_at.is_(None), Post.expire_at > now),
+        Post.invalid_count <= Post.valid_count,
     )
 
     # 有向量时语义召回不应被关键词 LIKE 提前裁掉；无向量时保留原关键词召回。
@@ -681,6 +686,7 @@ async def _fallback_search(
         Post.status == "published",
         Post.school_id == school_id,
         or_(Post.expire_at.is_(None), Post.expire_at > now),
+        Post.invalid_count <= Post.valid_count,
     )
 
     if keyword:
@@ -833,7 +839,7 @@ async def execute_ai_search(
             tenant=tenant,
             db=db,
             user=user,
-            options=AIInvokeOptions(temperature=0.1, max_tokens=600),
+            options=AIInvokeOptions(temperature=0.1, max_tokens=settings.AI_MAX_TOKENS, thinking=False),
             trace_id=trace_id,
             provider=provider,
         )

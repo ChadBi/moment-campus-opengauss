@@ -34,6 +34,7 @@ from app.ai.exceptions import OUTPUT_STATUS_SUCCESS
 from app.ai.provider import AIInvokeOptions, AIProvider
 from app.ai.schemas import PUBLISH_SUGGESTION_SCHEMA
 from app.ai.service import invoke_ai, update_invocation_result
+from app.config import settings
 from app.core.tenant import TenantContext
 from app.models.category import Category
 from app.models.user import User
@@ -49,6 +50,17 @@ logger = logging.getLogger(__name__)
 # ============================================================
 # 常量
 # ============================================================
+def _publish_suggestion_ai_options() -> AIInvokeOptions:
+    """发布建议使用非思考模式，并在小程序超时前完成或降级。"""
+    return AIInvokeOptions(
+        temperature=0.3,
+        max_tokens=settings.AI_MAX_TOKENS,
+        timeout=45.0,
+        max_retries=0,
+        thinking=False,
+    )
+
+
 # 输入过短的阈值（标题或内容过短时 AI 难以给出有用建议，降级为仅敏感检测）
 _MIN_TITLE_LEN_FOR_AI = 3
 _MIN_CONTENT_LEN_FOR_AI = 5
@@ -509,8 +521,8 @@ async def execute_publish_suggestion(
         db=db,
         user=user,
         # DeepSeek 等推理模型会把隐藏推理 token 计入 max_tokens。
-        # 1200 可能在返回 JSON 前耗尽，导致 content 为空且 finish_reason=length。
-        options=AIInvokeOptions(temperature=0.3, max_tokens=2400),
+        # 使用非思考模式并放宽 max_tokens，避免在返回 JSON 前耗尽。
+        options=_publish_suggestion_ai_options(),
         trace_id=trace_id,
         provider=provider,
     )
