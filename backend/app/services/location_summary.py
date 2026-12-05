@@ -341,7 +341,15 @@ def _build_prompt(snapshot: dict[str, Any]) -> str:
                 "source_refs": [{"source_type": "post", "source_id": 123}],
             }
         ],
-        "conflicts": [],
+        "conflicts": [
+            {
+                "text": "矛盾点说明（无矛盾时输出空数组 []）",
+                "source_refs": [
+                    {"source_type": "post", "source_id": 123},
+                    {"source_type": "review", "source_id": 456},
+                ],
+            }
+        ],
     }
     data_json = json.dumps(snapshot, ensure_ascii=False, indent=2)
     return (
@@ -349,7 +357,7 @@ def _build_prompt(snapshot: dict[str, Any]) -> str:
         "规则：\n"
         "1. 只能根据原始数据中的内容整理，不能编造事实。\n"
         "2. 动态结论必须引用至少两个不同用户的来源。\n"
-        "3. 如果信息矛盾，放入conflicts数组。\n"
+        "3. 如果信息矛盾，放入conflicts数组，且每个conflict对象必须严格使用字段 text 与 source_refs（至少2条引用）；无矛盾时 conflicts 输出 []。\n"
         f"4. 输出格式如下（不要输出其他解释，不要用markdown代码块）：\n{json.dumps(schema_hint, ensure_ascii=False, indent=2)}\n\n"
         f"【原始数据】\n{data_json}"
     )
@@ -437,7 +445,7 @@ async def generate_location_summary(
         source_hash=source_hash,
         source_count=len(refs),
         generated_at=now,
-        stale_at=now + timedelta(days=1),
+        stale_at=now + timedelta(days=7),
         ai_log_id=outcome.log_id,
         created_at=now,
     )
